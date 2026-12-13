@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Absolute Zero",
+  "description": "A mathematical card game where players play numbers, constants, and calculus operators to steer their Target Number to exactly 0.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b2e23" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>| Zero | — Mathematical Card Game</title>
+  <style>
+    :root {
+      --bg-felt: #0b2e23;
+      --bg-felt-light: #144d3a;
+      --card-paper: #faf9f5;
+      --card-ink: #111827;
+      --card-muted: #4b5563;
+      --border-hairline: rgba(255, 255, 255, 0.14);
+      --border-card: rgba(17, 24, 39, 0.14);
+      --accent-gold: #f59e0b;
+      --text-light: #f8fafc;
+      --text-dim: #cbd5e1;
+      --font-display: Georgia, "Times New Roman", serif;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: var(--font-sans);
+      color: var(--text-light);
+      background: radial-gradient(ellipse at 50% 30%, var(--bg-felt-light) 0%, var(--bg-felt) 65%, #061c15 100%);
+      display: flex;
+      flex-direction: column;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      touch-action: manipulation;
+      transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.14s ease, opacity 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    button:focus-visible { outline: 2px solid var(--accent-gold); outline-offset: 2px; }
+    button:disabled { opacity: 0.42; cursor: not-allowed; transform: none !important; }
+    .hidden { display: none !important; }
+    .mono-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    .topbar {
+      background: rgba(8, 32, 24, 0.92);
+      border-bottom: 1px solid var(--border-hairline);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .brand { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; white-space: nowrap; }
+    .meta-strip { font-size: 0.875rem; color: var(--text-dim); white-space: nowrap; }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-light);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      border: 1px solid var(--border-hairline);
+      white-space: nowrap;
+    }
+    .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+
+    .btn-primary {
+      background: var(--accent-gold);
+      color: #111827;
+      padding: 11px 22px;
+      border-radius: 9px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .btn-primary:hover:not(:disabled) { background: #fbbf24; transform: translateY(-1px); }
+
+    .start-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 28px 20px; }
+    .start-panel {
+      width: 100%;
+      max-width: 760px;
+      background: rgba(8, 32, 24, 0.84);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .start-title { font-family: var(--font-display); font-size: clamp(2.1rem, 4vw, 3rem); margin: 0 0 8px 0; line-height: 1.1; }
+    .start-pitch { margin: 0 0 24px 0; color: var(--text-dim); font-size: 1rem; line-height: 1.55; max-width: 62ch; }
+    .option-group { margin-bottom: 22px; }
+    .option-label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-dim); margin-bottom: 9px; }
+    .segmented-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+
+    .choice-btn {
+      text-align: left;
+      padding: 13px 15px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-light);
+    }
+    .choice-btn:hover { background: rgba(255, 255, 255, 0.1); }
+    .choice-btn.active { background: rgba(245, 158, 11, 0.16); border-color: var(--accent-gold); }
+    .choice-title { display: block; font-weight: 700; font-size: 0.98rem; margin-bottom: 4px; }
+    .choice-desc { display: block; font-size: 0.78rem; color: var(--text-dim); line-height: 1.35; }
+
+    .count-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .count-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-light);
+    }
+    .count-btn.active { background: var(--accent-gold); color: #111827; border-color: var(--accent-gold); }
+
+    .seat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .seat-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-light);
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .seat-toggle:hover { background: rgba(255, 255, 255, 0.1); }
+    .seat-role-human { color: #fcd34d; font-weight: 700; font-size: 0.78rem; }
+    .seat-role-cpu { color: #7dd3fc; font-weight: 700; font-size: 0.78rem; }
+
+    .start-footer { display: flex; align-items: center; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+
+    .table-wrap {
+      flex: 1;
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 16px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .multi-targets-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+    .multi-target-card {
+      text-align: left;
+      background: rgba(8, 32, 24, 0.7);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 13px 15px;
+      color: var(--text-light);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .multi-target-card:hover { background: rgba(11, 42, 32, 0.85); }
+    .multi-target-card.active-turn {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: var(--accent-gold);
+    }
+    .multi-target-card.selected-target {
+      background: rgba(6, 78, 59, 0.75);
+      border-color: #34d399;
+      box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.3);
+    }
+    .multi-target-card.safe-player {
+      background: rgba(6, 78, 59, 0.42);
+      border-color: rgba(52, 211, 153, 0.4);
+      opacity: 0.85;
+      cursor: default;
+    }
+    .multi-card-top { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 0.92rem; }
+    .multi-card-valbox {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .multi-card-valbox .target-value { font-size: 1.75rem; }
+    .multi-card-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 0.74rem; color: var(--text-dim); }
+
+    .player-zone {
+      background: rgba(8, 32, 24, 0.64);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .player-zone.active-turn { border-color: rgba(245, 158, 11, 0.65); box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25); }
+    .zone-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .player-identity { display: flex; flex-direction: column; gap: 4px; }
+    .player-name { font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .turn-note { font-size: 0.8rem; font-weight: 600; color: var(--accent-gold); }
+    .status-line { font-size: 0.8rem; color: var(--text-dim); min-height: 18px; }
+
+    .target-display {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 10px 18px;
+    }
+    .target-caption { font-size: 0.78rem; color: var(--text-dim); font-weight: 600; }
+    .target-value { font-family: var(--font-display); font-size: clamp(1.7rem, 3vw, 2.4rem); font-weight: 700; color: #ffffff; font-variant-numeric: tabular-nums; }
+    .target-approx { font-family: var(--font-mono); font-size: 0.82rem; color: var(--text-dim); }
+
+    .target-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .action-btn {
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #ffffff;
+      background: #065f46;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .action-btn:hover:not(:disabled) { background: #047857; transform: translateY(-1px); }
+    .action-btn.opp-action { background: #7f1d1d; border-color: rgba(239, 68, 68, 0.5); }
+    .action-btn.opp-action:hover:not(:disabled) { background: #991b1b; }
+    .action-btn.blocked-btn { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.15); color: var(--text-dim); }
+    .preview-tag { font-family: var(--font-mono); font-size: 0.78rem; opacity: 0.92; }
+
+    .center-arena {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.2);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 14px 18px;
+    }
+    .center-arena-row {
+      display: grid;
+      grid-template-columns: auto auto 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    .pile-box { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .pile-label { font-size: 0.75rem; color: var(--text-dim); font-weight: 600; }
+    .deck-stack {
+      width: 82px;
+      height: 112px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border: 2px solid rgba(245, 158, 11, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 3px 3px 0 #091410, 6px 6px 0 rgba(255, 255, 255, 0.12);
+    }
+    .deck-count { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 700; color: var(--accent-gold); }
+    .deck-sub { font-size: 0.7rem; color: var(--text-dim); }
+
+    .discard-slot {
+      width: 82px;
+      height: 112px;
+      border-radius: 10px;
+      border: 1px dashed rgba(255, 255, 255, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .discard-slot .game-card { width: 82px; height: 112px; min-height: 112px; padding: 6px; cursor: default; pointer-events: none; }
+    .discard-slot .card-symbol { font-size: 1.75rem; }
+    .discard-slot .card-name { font-size: 0.68rem; }
+
+    .arena-feed { display: flex; flex-direction: column; gap: 8px; min-width: 200px; }
+    .log-box { font-size: 0.92rem; line-height: 1.45; color: var(--text-light); }
+    .toast-banner {
+      padding: 9px 13px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+    }
+
+    .hand-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: stretch; }
+    .card-back {
+      width: 68px;
+      height: 94px;
+      border-radius: 9px;
+      background: repeating-linear-gradient(45deg, #1e293b, #1e293b 6px, #283548 6px, #283548 12px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      color: rgba(245, 158, 11, 0.65);
+    }
+
+    .game-card {
+      width: 132px;
+      min-height: 172px;
+      background: var(--card-paper);
+      color: var(--card-ink);
+      border-radius: 12px;
+      border: 2px solid var(--border-card);
+      padding: 10px 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: center;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+      position: relative;
+      user-select: none;
+    }
+    .game-card:hover:not(:disabled) { transform: translateY(-5px); box-shadow: 0 12px 24px rgba(0, 0, 0, 0.36); }
+    .game-card.selected {
+      transform: translateY(-10px);
+      border-color: var(--accent-gold);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45), 0 14px 26px rgba(0, 0, 0, 0.42);
+    }
+
+    .card-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; font-weight: 700; color: var(--card-muted); }
+    .card-type-text { font-weight: 600; }
+    .card-symbol { font-family: var(--font-display); font-size: 2.5rem; font-weight: 700; line-height: 1.05; margin: 6px 0; color: var(--card-ink); }
+    .card-symbol.type-constant { color: #0369a1; }
+    .card-symbol.type-operator { color: #b45309; }
+    .card-symbol.type-calculus { color: #6d28d9; }
+    .card-symbol.type-complex { color: #be123c; }
+    .card-symbol.type-log { color: #0f766e; }
+    .card-symbol.type-trig { color: #4338ca; }
+    .card-name { font-size: 0.88rem; font-weight: 700; color: var(--card-ink); margin-bottom: 2px; }
+    .card-hint { font-size: 0.71rem; color: var(--card-muted); line-height: 1.25; }
+
+    .utility-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 16, 12, 0.86);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 540px;
+      background: #0d3528;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      color: var(--text-light);
+    }
+    .modal-title { font-family: var(--font-display); font-size: 1.8rem; margin: 0 0 12px 0; }
+    .rules-body { font-size: 0.94rem; line-height: 1.55; color: var(--text-dim); margin-bottom: 22px; }
+    .rules-body p { margin: 0 0 10px 0; }
+    .rules-body ul { margin: 6px 0 0 18px; padding: 0; }
+    .rules-body li { margin-bottom: 6px; }
+    .win-stats { background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border-hairline); border-radius: 10px; padding: 14px 16px; margin: 16px 0 22px; font-size: 0.92rem; line-height: 1.6; }
+    .modal-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .checkbox-row { display: inline-flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text-dim); cursor: pointer; }
+
+    @media (max-width: 760px) {
+      .center-arena-row { grid-template-columns: 1fr 1fr; }
+      .arena-feed { grid-column: 1 / -1; }
+      .game-card { width: 112px; min-height: 152px; }
+      .card-symbol { font-size: 2.1rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">| Zero |</div>
+    <div id="metaStatus" class="meta-strip">Mathematical Card Game · Reach Exactly 0</div>
+    <div class="topbar-actions">
+      <button id="soundBtn" class="btn-ghost" type="button">Sound: On</button>
+      <button id="howToBtnGame" class="btn-ghost" type="button">How to Play</button>
+      <button id="newGameBtn" class="btn-ghost hidden" type="button">New Game</button>
+    </div>
+  </header>
+
+  <main id="startScreen" class="start-wrap">
+    <section class="start-panel">
+      <h1 class="start-title">| Zero |</h1>
+      <p class="start-pitch">
+        Play numbers, constants, and calculus cards to steer your Target Number to exact <strong>0</strong>. Players who reach 0 are safe—only the <strong>last player left to zero loses</strong> (or the farthest from 0 if the draw pile runs out).
+      </p>
+
+      <div class="option-group">
+        <span class="option-label">Choose Game Format</span>
+        <div id="formatGroup" class="segmented-grid">
+          <button type="button" class="choice-btn active" data-format="duel">
+            <span class="choice-title">Duel Mode (1v1)</span>
+            <span class="choice-desc">2 players with individual Target Numbers (vs Computer or 2 Players).</span>
+          </button>
+          <button type="button" class="choice-btn" data-format="multi">
+            <span class="choice-title">Multiplayer Mode (3–6 Players)</span>
+            <span class="choice-desc">Each player has their own Target Number—and any player can affect any target.</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="duelOptions" class="option-group">
+        <span class="option-label">Choose Opponent</span>
+        <div id="modeGroup" class="segmented-grid">
+          <button type="button" class="choice-btn active" data-mode="cpu">
+            <span class="choice-title">1 Player vs Computer</span>
+            <span class="choice-desc">Face a smart automated opponent with all cards unlocked.</span>
+          </button>
+          <button type="button" class="choice-btn" data-mode="pvp">
+            <span class="choice-title">2 Players (Same Device)</span>
+            <span class="choice-desc">Pass-and-play with optional turn handoff privacy screen.</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="multiOptions" class="option-group hidden">
+        <span class="option-label">Number of Players (3–6)</span>
+        <div id="countGroup" class="count-row">
+          <button type="button" class="count-btn" data-count="3">3 Players</button>
+          <button type="button" class="count-btn active" data-count="4">4 Players</button>
+          <button type="button" class="count-btn" data-count="5">5 Players</button>
+          <button type="button" class="count-btn" data-count="6">6 Players</button>
+        </div>
+        <span class="option-label">Player Seats (click to toggle Human / CPU)</span>
+        <div id="seatGrid" class="seat-grid"></div>
+      </div>
+
+      <div class="start-footer">
+        <button id="startBtn" class="btn-primary" type="button">Start Match</button>
+        <button id="howToBtnStart" class="btn-ghost" type="button">How to Play</button>
+      </div>
+    </section>
+  </main>
+
+  <main id="gameScreen" class="table-wrap hidden">
+    <!-- Duel Mode Opponent Zone -->
+    <section id="oppZone" class="player-zone">
+      <div class="zone-header">
+        <div class="player-identity">
+          <div class="player-name">
+            <span id="oppName">Computer</span>
+            <span id="oppCardsCount" class="turn-note">5 cards</span>
+          </div>
+          <div id="oppStatusTags" class="status-line">No active effects</div>
+        </div>
+        <div class="target-display">
+          <span class="target-caption">Target</span>
+          <span id="oppValue" class="target-value">16</span>
+          <span id="oppApprox" class="target-approx hidden"></span>
+        </div>
+      </div>
+      <div id="oppActions" class="target-actions hidden"></div>
+      <div id="oppHandEl" class="hand-row"></div>
+    </section>
+
+    <!-- Multiplayer Targets Grid (3-6 players, each with own target) -->
+    <section id="multiSection" class="hidden">
+      <div id="multiPromptLabel" class="option-label">All Players' Target Numbers — Reach 0 to stay safe; last player to zero loses</div>
+      <div id="multiTargetsGrid" class="multi-targets-grid"></div>
+    </section>
+
+    <!-- Center Piles, Multiplayer Action Bar & Move Log -->
+    <section class="center-arena">
+      <div class="center-arena-row">
+        <div class="pile-box">
+          <span class="pile-label">Draw Pile</span>
+          <div class="deck-stack">
+            <span id="drawCount" class="deck-count">24</span>
+            <span class="deck-sub">cards</span>
+          </div>
+        </div>
+        <div class="pile-box">
+          <span class="pile-label">Discard</span>
+          <div id="discardCardSlot" class="discard-slot"></div>
+        </div>
+        <div class="arena-feed">
+          <div id="lastMoveLog" class="log-box">Select a card from your hand below, then choose a target action.</div>
+          <div id="toastMsg" class="toast-banner hidden"></div>
+        </div>
+      </div>
+      <div id="multiActions" class="target-actions hidden" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:10px;"></div>
+    </section>
+
+    <!-- Active Player Hand Zone -->
+    <section id="selfZone" class="player-zone active-turn">
+      <div class="zone-header">
+        <div class="player-identity">
+          <div class="player-name">
+            <span id="selfName">Player 1</span>
+            <span id="selfTurnBadge" class="turn-note">Your Turn</span>
+          </div>
+          <div id="selfStatusTags" class="status-line">No active effects</div>
+        </div>
+        <div class="target-display">
+          <span class="target-caption">Your Target</span>
+          <span id="selfValue" class="target-value">16</span>
+          <span id="selfApprox" class="target-approx hidden"></span>
+        </div>
+      </div>
+      <div id="selfActions" class="target-actions hidden"></div>
+      <div id="selfHandEl" class="hand-row"></div>
+      <div class="utility-row">
+        <div class="target-actions">
+          <button id="discardPassBtn" class="btn-ghost" type="button" disabled>Discard Selected &amp; Pass</button>
+        </div>
+        <label id="skipHandoffWrap" class="checkbox-row hidden">
+          <input id="skipHandoffChk" type="checkbox" />
+          Open-hand play (skip pass curtain)
+        </label>
+      </div>
+    </section>
+  </main>
+
+  <div id="howToOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="howToTitle">
+    <div class="modal-card">
+      <h2 id="howToTitle" class="modal-title">How to Play</h2>
+      <div class="rules-body">
+        <p><strong>Objective:</strong> Every player starts with their own Target Number. Reach <strong>exact 0</strong> to become safe. Play continues until one player remains—the <strong>last player to zero loses</strong>! If the draw pile empties first, the unfinished player farthest from 0 loses.</p>
+        <p><strong>Your Turn:</strong> Click a card, select <strong>your own</strong> or <strong>any active opponent's</strong> Target Number, and pick an action (or <strong>Discard &amp; Pass</strong>), then draw 1 card.</p>
+        <ul>
+          <li><strong>Numbers &amp; Constants (1–8, √2, e, π):</strong> Add or subtract.</li>
+          <li><strong>Operators &amp; Functions (×2, ÷2, ±, x², ⌊x⌋, √, ln, sin, cos):</strong> Scale, root, floor, take ln (ln(1)=0, ln(e)=1), or trig (exact on kπ/4, else snaps).</li>
+          <li><strong>Specials (0, Σ, i, d/dx, ∫):</strong> <strong>0</strong> sets x⁰=1. <strong>i×i=-1</strong>. <strong>d/dx</strong> turns constants to 0 or cancels ∫. <strong>∫</strong> adds +e and shields from d/dx.</li>
+        </ul>
+      </div>
+      <div class="modal-actions">
+        <button id="closeHowToBtn" class="btn-primary" type="button">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="handoffOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2 id="handoffTitle" class="modal-title">Player 2's Turn</h2>
+      <p id="handoffDesc" class="rules-body">Pass the device so the other player cannot see your hand, then click below when ready.</p>
+      <div class="modal-actions">
+        <button id="revealHandBtn" class="btn-primary" type="button">Reveal Hand</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="winOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="modal-card">
+      <h2 id="winTitle" class="modal-title">Victory!</h2>
+      <p id="winSubtitle" class="rules-body"></p>
+      <div id="winSummary" class="win-stats"></div>
+      <div class="modal-actions">
+        <button id="playAgainBtn" class="btn-primary" type="button">Play Again</button>
+        <button id="backMenuBtn" class="btn-ghost" type="button">Change Mode</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      function gcd(a, b) {
+        a = Math.abs(a); b = Math.abs(b);
+        while (b !== 0) { const t = b; b = a % b; a = t; }
+        return a || 1;
+      }
+      function makeFrac(num, den) {
+        if (den === 0) throw new Error("Division by zero");
+        if (num === 0) return { num: 0, den: 1 };
+        if (den < 0) { num = -num; den = -den; }
+        const g = gcd(num, den);
+        return { num: num / g, den: den / g };
+      }
+      function termKey(t) { return `${t.r2}|${t.e}|${t.pi}|${t.i}`; }
+      function normalizeTerms(rawTerms) {
+        const map = new Map();
+        for (const t of rawTerms) {
+          if (t.num === 0) continue;
+          const f = makeFrac(t.num, t.den);
+          const k = termKey(t);
+          if (!map.has(k)) map.set(k, { num: f.num, den: f.den, r2: t.r2, e: t.e, pi: t.pi, i: t.i });
+          else {
+            const cur = map.get(k);
+            const sum = makeFrac(cur.num * f.den + f.num * cur.den, cur.den * f.den);
+            if (sum.num === 0) map.delete(k);
+            else { cur.num = sum.num; cur.den = sum.den; }
+          }
+        }
+        const out = Array.from(map.values());
+        out.sort((a, b) => {
+          if (a.i !== b.i) return a.i - b.i;
+          const degA = a.r2 + a.e + a.pi, degB = b.r2 + b.e + b.pi;
+          if (degA !== degB) return degA - degB;
+          if (a.r2 !== b.r2) return a.r2 - b.r2;
+          if (a.e !== b.e) return a.e - b.e;
+          return a.pi - b.pi;
+        });
+        return out;
+      }
+      function valFromInt(n) {
+        if (n === 0) return { kind: "poly", terms: [] };
+        return { kind: "poly", terms: [{ num: n, den: 1, r2: 0, e: 0, pi: 0, i: 0 }] };
+      }
+      function valFromFrac(num, den) {
+        return { kind: "poly", terms: normalizeTerms([{ num, den, r2: 0, e: 0, pi: 0, i: 0 }]) };
+      }
+      function valConst(kind) {
+        if (kind === "r2") return { kind: "poly", terms: [{ num: 1, den: 1, r2: 1, e: 0, pi: 0, i: 0 }] };
+        if (kind === "e") return { kind: "poly", terms: [{ num: 1, den: 1, r2: 0, e: 1, pi: 0, i: 0 }] };
+        if (kind === "pi") return { kind: "poly", terms: [{ num: 1, den: 1, r2: 0, e: 0, pi: 1, i: 0 }] };
+        if (kind === "i") return { kind: "poly", terms: [{ num: 1, den: 1, r2: 0, e: 0, pi: 0, i: 1 }] };
+        return valFromInt(0);
+      }
+      function isZero(v) { return v.terms.length === 0; }
+      function isOne(v) {
+        if (v.terms.length !== 1) return false;
+        const t = v.terms[0];
+        return t.num === 1 && t.den === 1 && t.r2 === 0 && t.e === 0 && t.pi === 0 && t.i === 0;
+      }
+      function isInteger(v) {
+        if (v.terms.length === 0) return true;
+        if (v.terms.length > 1) return false;
+        const t = v.terms[0];
+        return t.den === 1 && t.r2 === 0 && t.e === 0 && t.pi === 0 && t.i === 0;
+      }
+      function hasImaginary(v) { return v.terms.some((t) => t.i === 1); }
+      function hasIrrational(v) { return v.terms.some((t) => t.r2 > 0 || t.e > 0 || t.pi > 0); }
+      function checkSafePoly(v) {
+        if (v.terms.length > 12) return false;
+        for (const t of v.terms) if (Math.abs(t.num) > 1e9 || t.den > 1e6 || t.e + t.pi > 6) return false;
+        return true;
+      }
+      function addVal(a, b) { return { kind: "poly", terms: normalizeTerms([...a.terms, ...b.terms]) }; }
+      function scaleVal(a, num, den) { return { kind: "poly", terms: normalizeTerms(a.terms.map((t) => ({ ...t, num: t.num * num, den: t.den * den }))) }; }
+      function subVal(a, b) { return addVal(a, scaleVal(b, -1, 1)); }
+      function mulVal(a, b) {
+        const res = [];
+        for (const t1 of a.terms) {
+          for (const t2 of b.terms) {
+            let num = t1.num * t2.num;
+            const den = t1.den * t2.den;
+            let r2 = t1.r2 + t2.r2; if (r2 >= 2) { num *= 2; r2 -= 2; }
+            let i = t1.i + t2.i; if (i >= 2) { num = -num; i -= 2; }
+            res.push({ num, den, r2, e: t1.e + t2.e, pi: t1.pi + t2.pi, i });
+          }
+        }
+        return { kind: "poly", terms: normalizeTerms(res) };
+      }
+      function stripIrrationals(v) { return { kind: "poly", terms: v.terms.filter((t) => t.r2 === 0 && t.e === 0 && t.pi === 0) }; }
+      function tryExactSqrt(v) {
+        if (v.terms.length !== 1) return null;
+        const t = v.terms[0];
+        if (t.i !== 0 || t.r2 !== 0 || t.e % 2 !== 0 || t.pi % 2 !== 0) return null;
+        const sd = Math.round(Math.sqrt(t.den)); if (sd * sd !== t.den) return null;
+        const absNum = Math.abs(t.num);
+        const sn = Math.round(Math.sqrt(absNum));
+        let newNum, newR2;
+        if (sn * sn === absNum) { newNum = sn; newR2 = 0; }
+        else if (absNum % 2 === 0) {
+          const half = absNum / 2;
+          const sk = Math.round(Math.sqrt(half));
+          if (sk * sk !== half) return null;
+          newNum = sk; newR2 = 1;
+        } else return null;
+        return { kind: "poly", terms: normalizeTerms([{ num: newNum, den: sd, r2: newR2, e: t.e / 2, pi: t.pi / 2, i: t.num < 0 ? 1 : 0 }]) };
+      }
+      function tryExactLn(v) {
+        if (isOne(v)) return valFromInt(0);
+        if (v.terms.length !== 1) return null;
+        const t = v.terms[0];
+        if (t.num === 1 && t.den === 1 && t.r2 === 0 && t.pi === 0 && t.i === 0 && t.e !== 0) return valFromInt(t.e);
+        return null;
+      }
+      function tryExactTrig(fn, v) {
+        if (isZero(v)) return fn === "sin" ? valFromInt(0) : valFromInt(1);
+        if (v.terms.length !== 1) return null;
+        const t = v.terms[0];
+        if (t.i !== 0 || t.r2 !== 0 || t.e !== 0 || t.pi !== 1) return null;
+        if ((t.num * 4) % t.den !== 0) return null;
+        const rawSteps = (t.num * 4) / t.den;
+        const step = ((rawSteps % 8) + 8) % 8;
+        const shifted = fn === "sin" ? step : (step + 2) % 8;
+        if (shifted === 0 || shifted === 4) return valFromInt(0);
+        if (shifted === 1 || shifted === 3) return { kind: "poly", terms: [{ num: 1, den: 2, r2: 1, e: 0, pi: 0, i: 0 }] };
+        if (shifted === 2) return valFromInt(1);
+        if (shifted === 5 || shifted === 7) return { kind: "poly", terms: [{ num: -1, den: 2, r2: 1, e: 0, pi: 0, i: 0 }] };
+        if (shifted === 6) return valFromInt(-1);
+        return null;
+      }
+      function snapTrigOutput(raw) {
+        if (raw >= 0.5) return valFromInt(1);
+        if (raw > 0) return valFromFrac(1, 2);
+        if (raw <= -0.5) return valFromInt(-1);
+        return valFromFrac(-1, 2);
+      }
+      function evalParts(v) {
+        let re = 0, im = 0;
+        for (const t of v.terms) {
+          const val = (t.num / t.den) * (t.r2 ? Math.SQRT2 : 1) * Math.pow(Math.E, t.e) * Math.pow(Math.PI, t.pi);
+          if (t.i === 1) im += val; else re += val;
+        }
+        return { re, im };
+      }
+      function distanceToZero(v) {
+        const { re, im } = evalParts(v);
+        return Math.hypot(re, im);
+      }
+      function formatValue(v) {
+        if (v.terms.length === 0) return "0";
+        return v.terms.map((t, idx) => {
+          const neg = t.num < 0, absN = Math.abs(t.num);
+          const prefix = idx === 0 ? (neg ? "-" : "") : (neg ? " - " : " + ");
+          const syms = [];
+          if (t.r2 === 1) syms.push("√2");
+          if (t.e > 0) syms.push(t.e === 1 ? "e" : `e^${t.e}`);
+          if (t.pi > 0) syms.push(t.pi === 1 ? "π" : `π^${t.pi}`);
+          if (t.i === 1) syms.push("i");
+          let coeffStr = "";
+          if (!syms.length) coeffStr = t.den === 1 ? String(absN) : `${absN}/${t.den}`;
+          else if (absN === 1 && t.den === 1) coeffStr = "";
+          else if (t.den === 1) coeffStr = String(absN);
+          else coeffStr = `(${absN}/${t.den})`;
+          return prefix + coeffStr + syms.join("·");
+        }).join("");
+      }
+      function formatApprox(v) {
+        if (isInteger(v)) return "";
+        const { re, im } = evalParts(v);
+        if (Math.abs(im) < 1e-12) return `≈ ${re.toFixed(4)}`;
+        return `≈ ${re.toFixed(2)} ${im >= 0 ? "+" : "-"} ${Math.abs(im).toFixed(2)}i  (|z| ≈ ${Math.hypot(re, im).toFixed(2)})`;
+      }
+
+      const CARD_META = {
+        "1":    { sym: "1",    name: "One",         type: "number",   hint: "+1 or -1",                      count: 4, intVal: 1 },
+        "2":    { sym: "2",    name: "Two",         type: "number",   hint: "+2 or -2",                      count: 4, intVal: 2 },
+        "3":    { sym: "3",    name: "Three",       type: "number",   hint: "+3 or -3",                      count: 3, intVal: 3 },
+        "5":    { sym: "5",    name: "Five",        type: "number",   hint: "+5 or -5",                      count: 3, intVal: 5 },
+        "8":    { sym: "8",    name: "Eight",       type: "number",   hint: "+8 or -8",                      count: 2, intVal: 8 },
+        "mul2": { sym: "×2",   name: "Double",      type: "operator", hint: "Multiply by 2",                 count: 2 },
+        "div2": { sym: "÷2",   name: "Halve",       type: "operator", hint: "Divide by 2",                   count: 2 },
+        "neg":  { sym: "±",    name: "Negate",      type: "operator", hint: "Flip sign (× -1)",              count: 2 },
+        "sq":   { sym: "x²",   name: "Square",      type: "operator", hint: "Square target",                 count: 2 },
+        "zero": { sym: "0",    name: "Zero Power",  type: "special",  hint: "x⁰ = 1 (sets to 1)",            count: 2 },
+        "r2":   { sym: "√2",   name: "Root Two",    type: "constant", hint: "+√2 or -√2",                    count: 2, constKey: "r2" },
+        "e":    { sym: "e",    name: "Euler's e",   type: "constant", hint: "+e or -e",                      count: 2, constKey: "e" },
+        "pi":   { sym: "π",    name: "Pi",          type: "constant", hint: "+π or -π",                      count: 2, constKey: "pi" },
+        "floor":{ sym: "⌊x⌋",  name: "Floor",       type: "operator", hint: "Round down to int",             count: 2 },
+        "sigma":{ sym: "Σ",    name: "Sigma Sum",   type: "special",  hint: "± sum of hand ints",            count: 2 },
+        "ln":   { sym: "ln",   name: "Natural Log", type: "log",      hint: "ln(1)=0, ln(e)=1; shrinks x>0", count: 2 },
+        "sin":  { sym: "sin",  name: "Sine",        type: "trig",     hint: "sin(kπ)=0; snaps [-1,1]",       count: 2 },
+        "cos":  { sym: "cos",  name: "Cosine",      type: "trig",     hint: "cos(π/2)=0; snaps [-1,1]",      count: 2 },
+        "deriv":{ sym: "d/dx", name: "Derivative",  type: "calculus", hint: "Const → 0; cancels ∫",          count: 2 },
+        "i":    { sym: "i",    name: "Imaginary i", type: "complex",  hint: "+i, -i, or ×i (i²=-1)",         count: 4, constKey: "i" },
+        "sqrt": { sym: "√",    name: "Square Root", type: "operator", hint: "Exact root (√-1 = i)",          count: 2 },
+        "integ":{ sym: "∫",    name: "Integral",    type: "calculus", hint: "Adds +e; shields from d/dx",    count: 3 }
+      };
+
+      function buildDeck(playerCount) {
+        const safePlayers = Math.max(2, Math.min(6, playerCount || 2));
+        const scale = safePlayers / 2;
+        const deck = [];
+        let uid = 1;
+        let prevExact = 0;
+        let prevRounded = 0;
+        for (const [id, meta] of Object.entries(CARD_META)) {
+          const baseCount = meta.count || 0;
+          if (baseCount <= 0) continue;
+          const nextExact = prevExact + baseCount * scale;
+          const nextRounded = Math.round(nextExact);
+          const n = nextRounded - prevRounded;
+          prevExact = nextExact;
+          prevRounded = nextRounded;
+          for (let k = 0; k < n; k++) deck.push({ uid: uid++, id });
+        }
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
+        }
+        return deck;
+      }
+
+      function getHandIntSum(hand) {
+        let s = 0;
+        for (const c of hand) if (CARD_META[c.id].intVal) s += CARD_META[c.id].intVal;
+        return s;
+      }
+
+      function getCardActionsForTarget(cardId, activePlayer, target) {
+        const meta = CARD_META[cardId];
+        const v = target.value;
+        const out = [];
+        if (target.finished) {
+          return [{ label: "Safe", legal: false, reason: "Illegal play: This player already reached 0 and is safe!" }];
+        }
+
+        if (meta.type === "number") {
+          const nVal = valFromInt(meta.intVal);
+          for (const sign of [1, -1]) {
+            const label = sign > 0 ? `+ ${meta.sym}` : `- ${meta.sym}`;
+            const nextVal = sign > 0 ? addVal(v, nVal) : subVal(v, nVal);
+            out.push({ label, legal: checkSafePoly(nextVal), reason: "Illegal play: Result exceeds display precision.", nextVal, nextInteg: target.integralActive, desc: `${sign > 0 ? "+" : "-"}${meta.sym}` });
+          }
+          return out;
+        }
+        if (meta.type === "constant") {
+          const cVal = valConst(meta.constKey);
+          for (const sign of [1, -1]) {
+            const label = sign > 0 ? `+ ${meta.sym}` : `- ${meta.sym}`;
+            const nextVal = sign > 0 ? addVal(v, cVal) : subVal(v, cVal);
+            out.push({ label, legal: checkSafePoly(nextVal), reason: "Illegal play: Expression too complex.", nextVal, nextInteg: target.integralActive, desc: `${sign > 0 ? "+" : "-"}${meta.sym}` });
+          }
+          return out;
+        }
+        if (cardId === "i") {
+          const iVal = valConst("i");
+          for (const mode of ["+", "-", "×"]) {
+            const label = `${mode} i`;
+            if (mode === "×" && isZero(v)) out.push({ label, legal: false, reason: "Illegal play: 0 × i is still 0." });
+            else {
+              const nextVal = mode === "+" ? addVal(v, iVal) : mode === "-" ? subVal(v, iVal) : mulVal(v, iVal);
+              out.push({ label, legal: checkSafePoly(nextVal), reason: "Illegal play: Expression too complex.", nextVal, nextInteg: target.integralActive, desc: `${mode}i` });
+            }
+          }
+          return out;
+        }
+        if (cardId === "mul2") {
+          if (isZero(v)) return [{ label: "× 2", legal: false, reason: "Illegal play: 0 × 2 is still 0." }];
+          const nextVal = scaleVal(v, 2, 1);
+          return [{ label: "× 2", legal: checkSafePoly(nextVal), reason: "Illegal play: Number too large to double.", nextVal, nextInteg: target.integralActive, desc: "×2" }];
+        }
+        if (cardId === "div2") {
+          if (isZero(v)) return [{ label: "÷ 2", legal: false, reason: "Illegal play: 0 ÷ 2 is still 0." }];
+          const nextVal = scaleVal(v, 1, 2);
+          return [{ label: "÷ 2", legal: checkSafePoly(nextVal), reason: "Illegal play: Denominator precision limit reached.", nextVal, nextInteg: target.integralActive, desc: "÷2" }];
+        }
+        if (cardId === "neg") {
+          if (isZero(v)) return [{ label: "× (-1)", legal: false, reason: "Illegal play: -0 is still 0." }];
+          return [{ label: "× (-1)", legal: true, nextVal: scaleVal(v, -1, 1), nextInteg: target.integralActive, desc: "×(-1)" }];
+        }
+        if (cardId === "sq") {
+          if (isZero(v) || isOne(v)) return [{ label: "x²", legal: false, reason: "Illegal play: Squaring 0 or 1 has no effect." }];
+          const nextVal = mulVal(v, v);
+          return [{ label: "x²", legal: checkSafePoly(nextVal), reason: "Illegal play: Result too large or complex to square.", nextVal, nextInteg: target.integralActive, desc: "x²" }];
+        }
+        if (cardId === "sqrt") {
+          if (isZero(v) || isOne(v)) return [{ label: "√", legal: false, reason: "Illegal play: √0 and √1 do not change the number." }];
+          const rooted = tryExactSqrt(v);
+          if (!rooted) return [{ label: "√", legal: false, reason: "Illegal play: Not an exact square root in this deck." }];
+          return [{ label: "√", legal: true, nextVal: rooted, nextInteg: target.integralActive, desc: "√" }];
+        }
+        if (cardId === "floor") {
+          if (hasImaginary(v)) return [{ label: "⌊x⌋", legal: false, reason: "Illegal play: Floor is undefined for complex numbers." }];
+          if (isInteger(v)) return [{ label: "⌊x⌋", legal: false, reason: "Illegal play: Already an integer — Floor has no effect." }];
+          return [{ label: "⌊x⌋", legal: true, nextVal: valFromInt(Math.floor(evalParts(v).re)), nextInteg: target.integralActive, desc: "⌊x⌋" }];
+        }
+        if (cardId === "zero") {
+          if (isZero(v)) return [{ label: "x⁰ → 1", legal: false, reason: "Illegal play: 0⁰ is indeterminate!" }];
+          if (isOne(v)) return [{ label: "x⁰ → 1", legal: false, reason: "Illegal play: Target is already 1." }];
+          return [{ label: "x⁰ → 1", legal: true, nextVal: valFromInt(1), nextInteg: target.integralActive, desc: "x⁰=1" }];
+        }
+        if (cardId === "sigma") {
+          const sum = getHandIntSum(activePlayer.hand);
+          if (sum === 0) return [{ label: "Σ", legal: false, reason: "Illegal play: No whole-number cards in your hand to sum!" }];
+          for (const sign of [1, -1]) {
+            const label = `${sign > 0 ? "+" : "-"} Σ(${sum})`;
+            const sVal = valFromInt(sum);
+            const nextVal = sign > 0 ? addVal(v, sVal) : subVal(v, sVal);
+            out.push({ label, legal: checkSafePoly(nextVal), reason: "Illegal play: Result out of range.", nextVal, nextInteg: target.integralActive, desc: `${sign > 0 ? "+" : "-"}Σ(${sum})` });
+          }
+          return out;
+        }
+        if (cardId === "ln") {
+          if (hasImaginary(v)) return [{ label: "ln(x)", legal: false, reason: "Illegal play: Natural log requires a positive real number (no i)." }];
+          const { re } = evalParts(v);
+          if (re <= 0) return [{ label: "ln(x)", legal: false, reason: "Illegal play: ln(x) is only defined for x > 0." }];
+          const exact = tryExactLn(v);
+          if (exact) {
+            return [{ label: isOne(v) ? "ln(1) → 0" : "ln(e^k)", legal: true, nextVal: exact, nextInteg: target.integralActive, desc: isOne(v) ? "ln(1)=0" : "ln(e^k)" }];
+          }
+          const lnVal = Math.log(re);
+          const outInt = re >= 1 ? Math.max(1, Math.floor(lnVal)) : Math.min(-1, Math.ceil(lnVal));
+          const opLabel = re >= 1 ? "⌊ln(x)⌋" : "⌈ln(x)⌉";
+          return [{ label: opLabel, legal: true, nextVal: valFromInt(outInt), nextInteg: target.integralActive, desc: `${opLabel}=${outInt}` }];
+        }
+        if (cardId === "sin" || cardId === "cos") {
+          const fn = cardId;
+          if (hasImaginary(v)) return [{ label: `${fn}(x)`, legal: false, reason: `Illegal play: ${fn}(x) applies to real numbers only.` }];
+          const exact = tryExactTrig(fn, v);
+          if (exact) return [{ label: `${fn}(x)`, legal: true, nextVal: exact, nextInteg: target.integralActive, desc: `${fn} exact` }];
+          const { re } = evalParts(v);
+          const raw = fn === "sin" ? Math.sin(re) : Math.cos(re);
+          return [{ label: `${fn}(x) ≈`, legal: true, nextVal: snapTrigOutput(raw), nextInteg: target.integralActive, desc: `${fn} snap` }];
+        }
+        if (cardId === "deriv") {
+          if (target.integralActive) return [{ label: "Cancel ∫", legal: true, nextVal: stripIrrationals(v), nextInteg: false, desc: "d/dx (canceled ∫)" }];
+          if (isZero(v)) return [{ label: "d/dx → 0", legal: false, reason: "Illegal play: Target is already 0." }];
+          return [{ label: "d/dx → 0", legal: true, nextVal: valFromInt(0), nextInteg: false, desc: "d/dx(c)=0" }];
+        }
+        if (cardId === "integ") {
+          if (target.integralActive) return [{ label: "∫ (+e)", legal: false, reason: "Illegal play: Target already has an active ∫ shield." }];
+          const nextVal = addVal(v, valConst("e"));
+          return [{ label: "Apply ∫ (+e)", legal: checkSafePoly(nextVal), reason: "Illegal play: Expression too complex.", nextVal, nextInteg: true, desc: "∫ (+e)" }];
+        }
+        return out;
+      }
+
+      let audioCtx = null, soundEnabled = true;
+      function playTone(freq, duration, type = "sine", vol = 0.08) {
+        if (!soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+          osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(); osc.stop(audioCtx.currentTime + duration);
+        } catch (_) {}
+      }
+      function sfxSelect() { playTone(520, 0.06, "triangle", 0.05); }
+      function sfxPlay()   { playTone(660, 0.11, "sine", 0.07); }
+      function sfxError()  { playTone(190, 0.14, "sawtooth", 0.05); }
+      function sfxWin()    {
+        playTone(523.25, 0.14, "sine", 0.08);
+        setTimeout(() => playTone(659.25, 0.14, "sine", 0.08), 110);
+        setTimeout(() => playTone(783.99, 0.25, "sine", 0.09), 220);
+      }
+
+      let config = {
+        format: "duel",
+        mode: "cpu",
+        playerCount: 4,
+        seats: [
+          { name: "Player 1", isCPU: false },
+          { name: "Player 2", isCPU: true },
+          { name: "Player 3", isCPU: true },
+          { name: "Player 4", isCPU: true },
+          { name: "Player 5", isCPU: true },
+          { name: "Player 6", isCPU: true }
+        ]
+      };
+      let state = null, aiTimer = null;
+
+      function randStartTarget() {
+        return 16 + Math.floor(Math.random() * 9);
+      }
+      function clearPendingAI() { if (aiTimer !== null) { clearTimeout(aiTimer); aiTimer = null; } }
+      function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+      function renderSeatToggles() {
+        const grid = document.getElementById("seatGrid");
+        grid.innerHTML = config.seats.slice(0, config.playerCount).map((s, idx) => `
+          <button type="button" class="seat-toggle" data-seat="${idx}">
+            <span>${esc(s.name)}</span>
+            <span class="${s.isCPU ? "seat-role-cpu" : "seat-role-human"}">${s.isCPU ? "CPU" : "Human"}</span>
+          </button>
+        `).join("");
+        grid.querySelectorAll("button[data-seat]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = Number(btn.getAttribute("data-seat"));
+            config.seats[idx].isCPU = !config.seats[idx].isCPU;
+            renderSeatToggles();
+          });
+        });
+      }
+      renderSeatToggles();
+
+      function launchMatch(matchFormat, matchMode, matchCount, matchSeats) {
+        clearPendingAI();
+        const count = matchFormat === "duel" ? 2 : matchCount;
+        const deck = buildDeck(count);
+        const startVal = valFromInt(randStartTarget());
+        const players = [];
+
+        if (matchFormat === "duel") {
+          players.push({ idx: 0, name: "Player 1", isCPU: false, value: startVal, hand: deck.splice(0, 5), integralActive: false, finished: false, finishOrder: null });
+          players.push({ idx: 1, name: matchMode === "cpu" ? "Computer" : "Player 2", isCPU: matchMode === "cpu", value: startVal, hand: deck.splice(0, 5), integralActive: false, finished: false, finishOrder: null });
+        } else {
+          for (let i = 0; i < count; i++) {
+            const s = matchSeats[i];
+            players.push({ idx: i, name: s.isCPU ? `${s.name} (CPU)` : s.name, isCPU: s.isCPU, value: startVal, hand: deck.splice(0, 5), integralActive: false, finished: false, finishOrder: null });
+          }
+        }
+
+        state = {
+          format: matchFormat,
+          mode: matchMode,
+          players,
+          turnIdx: 0,
+          turnNumber: 1,
+          drawPile: deck,
+          discardPile: [],
+          selectedCardUid: null,
+          selectedTargetIdx: 0,
+          lastLog: matchFormat === "duel"
+            ? `Duel started! Both players begin at ${formatValue(startVal)}. First to 0 stays safe—last to zero loses.`
+            : `Multiplayer started (${count} players)! Everyone begins at ${formatValue(startVal)}. Reach 0 to stay safe—only the last player to zero loses!`,
+          toast: null,
+          awaitingHandoff: false,
+          gameOver: false
+        };
+
+        document.getElementById("startScreen").classList.add("hidden");
+        document.getElementById("gameScreen").classList.remove("hidden");
+        document.getElementById("newGameBtn").classList.remove("hidden");
+        document.getElementById("winOverlay").classList.add("hidden");
+        document.getElementById("handoffOverlay").classList.add("hidden");
+
+        render();
+        if (state.players[0].isCPU) aiTimer = setTimeout(runComputerTurn, 750);
+      }
+
+      function startNewGame() {
+        launchMatch(config.format, config.mode, config.playerCount, config.seats);
+      }
+
+      function restartPreviousGame() {
+        if (!state) { startNewGame(); return; }
+        const prevSeats = state.players.map((p, idx) => ({
+          name: (config.seats[idx] && config.seats[idx].name) || `Player ${idx + 1}`,
+          isCPU: p.isCPU
+        }));
+        launchMatch(state.format, state.mode, state.players.length, prevSeats);
+      }
+
+      function returnToMenu() {
+        clearPendingAI();
+        state = null;
+        document.getElementById("winOverlay").classList.add("hidden");
+        document.getElementById("handoffOverlay").classList.add("hidden");
+        document.getElementById("gameScreen").classList.add("hidden");
+        document.getElementById("newGameBtn").classList.add("hidden");
+        document.getElementById("startScreen").classList.remove("hidden");
+        document.getElementById("metaStatus").textContent = "Mathematical Card Game · Reach Exactly 0";
+      }
+
+      function showToast(msg) { state.toast = msg; renderToast(); }
+      function clearToast() { state.toast = null; renderToast(); }
+
+      function buildLastLoserSubtitle(loserPlayer) {
+        if (!loserPlayer) return "Every player reached exact 0.";
+        const safeNames = state.players
+          .filter((p) => p.finished)
+          .sort((a, b) => (a.finishOrder || 99) - (b.finishOrder || 99))
+          .map((p) => p.name);
+        if (state.format === "duel" && safeNames.length === 1) {
+          return `${safeNames[0]} reached exact 0 first — ${loserPlayer.name} was last to zero and loses!`;
+        }
+        return `${loserPlayer.name} was the last player left to zero their number! Everyone else (${safeNames.join(", ")}) is safe.`;
+      }
+
+      function finishGame(loser, tiedLoserIdxs, subtitle) {
+        clearPendingAI();
+        state.gameOver = true;
+        sfxWin();
+        document.getElementById("winTitle").textContent = loser ? `${loser.name} Loses!` : "Shared Last Place!";
+        document.getElementById("winSubtitle").textContent = subtitle;
+        let html = "";
+        for (const p of state.players) {
+          const d = distanceToZero(p.value);
+          const isLoser = (loser && loser.idx === p.idx) || tiedLoserIdxs.includes(p.idx);
+          const badgeColor = p.finished ? "#6ee7b7" : (isLoser ? "#fda4af" : "#cbd5e1");
+          const badgeText = p.finished ? `Safe (#${p.finishOrder})` : (isLoser ? "Loser" : "Unfinished");
+          const distPart = p.finished ? "" : ` (dist: <span class="mono-num">${d.toFixed(4)}</span>)`;
+          html += `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><span><strong>${esc(p.name)}:</strong> <span class="mono-num">${esc(formatValue(p.value))}</span>${distPart}</span><span style="color:${badgeColor};font-weight:700;font-size:0.8rem;">${esc(badgeText)}</span></div>`;
+        }
+        html += `<div style="border-top:1px solid rgba(255,255,255,0.12);padding-top:6px;margin-top:6px;"><strong>Turns Played:</strong> <span class="mono-num">${state.turnNumber}</span></div>`;
+        document.getElementById("winSummary").innerHTML = html;
+        document.getElementById("winOverlay").classList.remove("hidden");
+      }
+
+      function finishTurnCleanupAndAdvance(actedPlayer) {
+        for (const p of state.players) {
+          if (!p.finished && isZero(p.value)) {
+            const order = state.players.filter((pl) => pl.finished).length + 1;
+            p.finished = true;
+            p.finishOrder = order;
+            p.integralActive = false;
+            state.lastLog += ` ${p.name} reached exact 0 and is safe (#${order})!`;
+          }
+        }
+        const remainingAfterPlay = state.players.filter((p) => !p.finished);
+        if (remainingAfterPlay.length <= 1) {
+          const onlyLoser = remainingAfterPlay.length === 1 ? remainingAfterPlay[0] : null;
+          finishGame(onlyLoser, onlyLoser ? [onlyLoser.idx] : [], buildLastLoserSubtitle(onlyLoser));
+          render();
+          return;
+        }
+        if (state.drawPile.length === 0) {
+          let worstD = -1, tiedLosers = [];
+          for (const p of state.players) {
+            if (p.finished) continue;
+            const d = distanceToZero(p.value);
+            if (d > worstD + 1e-9) { worstD = d; tiedLosers = [p]; }
+            else if (Math.abs(d - worstD) <= 1e-9) tiedLosers.push(p);
+          }
+          const soleLoser = tiedLosers.length === 1 ? tiedLosers[0] : null;
+          const distText = worstD.toFixed(4);
+          finishGame(
+            soleLoser,
+            tiedLosers.map((p) => p.idx),
+            soleLoser
+              ? `The draw pile ran out! ${soleLoser.name} finished farthest from 0 (${distText}) and is the sole loser.`
+              : `The draw pile ran out! ${tiedLosers.map((p) => p.name).join(" & ")} tied farthest from 0 (${distText}).`
+          );
+          render();
+          return;
+        }
+
+        if (!actedPlayer.finished) {
+          actedPlayer.hand.push(state.drawPile.pop());
+        }
+        state.selectedCardUid = null;
+        const prevIdx = state.turnIdx;
+        let nextIdx = (state.turnIdx + 1) % state.players.length;
+        let safety = 0;
+        while (safety < state.players.length) {
+          safety++;
+          if (!state.players[nextIdx].finished) break;
+          nextIdx = (nextIdx + 1) % state.players.length;
+        }
+
+        state.turnIdx = nextIdx;
+        state.selectedTargetIdx = state.turnIdx;
+        state.turnNumber += 1;
+        const nextP = state.players[state.turnIdx];
+        const activeHumanCount = state.players.filter((p) => !p.isCPU && !p.finished).length;
+        if (activeHumanCount >= 2 && !document.getElementById("skipHandoffChk").checked && !nextP.isCPU && state.turnIdx !== prevIdx && (state.format === "multi" || state.mode === "pvp")) {
+          state.awaitingHandoff = true;
+          document.getElementById("handoffTitle").textContent = `${nextP.name}'s Turn`;
+          document.getElementById("handoffDesc").textContent = `Pass the device to ${nextP.name}, then reveal their hand.`;
+          document.getElementById("handoffOverlay").classList.remove("hidden");
+        }
+        render();
+        if (!state.gameOver && nextP.isCPU) aiTimer = setTimeout(runComputerTurn, 750);
+      }
+
+      function executePlay(cardUid, targetIdx, action) {
+        const active = state.players[state.turnIdx];
+        const target = state.players[targetIdx];
+        if (!action.legal) { sfxError(); showToast(action.reason || "Illegal play."); return; }
+        const cIdx = active.hand.findIndex((c) => c.uid === cardUid);
+        if (cIdx === -1) return;
+        const [card] = active.hand.splice(cIdx, 1);
+        state.discardPile.push(card);
+
+        const beforeStr = formatValue(target.value);
+        target.value = action.nextVal;
+        target.integralActive = action.nextInteg !== undefined ? action.nextInteg : target.integralActive;
+        const afterStr = formatValue(target.value);
+        state.lastLog = `${active.name} played ${CARD_META[card.id].sym} (${action.desc}) on ${target === active ? "Self" : target.name}: ${beforeStr} → ${afterStr}.`;
+        clearToast(); sfxPlay();
+        finishTurnCleanupAndAdvance(active);
+      }
+
+      function executeDiscardPass(cardUid) {
+        const active = state.players[state.turnIdx];
+        const cIdx = active.hand.findIndex((c) => c.uid === cardUid);
+        if (cIdx === -1) return;
+        const [card] = active.hand.splice(cIdx, 1);
+        state.discardPile.push(card);
+        state.lastLog = `${active.name} discarded ${CARD_META[card.id].sym} and passed.`;
+        clearToast(); sfxPlay();
+        finishTurnCleanupAndAdvance(active);
+      }
+
+      function runComputerTurn() {
+        if (!state || state.gameOver || state.awaitingHandoff) return;
+        const cpu = state.players[state.turnIdx];
+        if (!cpu.isCPU) return;
+
+        const curCpuDist = distanceToZero(cpu.value);
+        let minOppDist = Infinity;
+        for (const p of state.players) {
+          if (p.idx !== cpu.idx && !p.finished) {
+            const d = distanceToZero(p.value);
+            if (d < minOppDist) minOppDist = d;
+          }
+        }
+
+        const candidates = [];
+        for (const card of cpu.hand) {
+          for (const target of state.players) {
+            if (target.finished) continue;
+            const isSelf = target.idx === cpu.idx;
+            const curTargetDist = distanceToZero(target.value);
+            for (const act of getCardActionsForTarget(card.id, cpu, target)) {
+              if (!act.legal) continue;
+              let score = 0;
+              const newDist = distanceToZero(act.nextVal);
+              if (isSelf) {
+                if (isZero(act.nextVal)) score += 10000;
+                else {
+                  score += (curCpuDist - newDist) * 12;
+                  if (hasIrrational(cpu.value) && !hasIrrational(act.nextVal)) score += 10;
+                  if (hasImaginary(cpu.value) && !hasImaginary(act.nextVal)) score += 10;
+                  if ((card.id === "zero" || card.id === "sin" || card.id === "cos") && curCpuDist < 2 && !hasIrrational(cpu.value) && !hasImaginary(cpu.value)) score -= 10;
+                }
+              } else {
+                if (isZero(act.nextVal)) score -= 9999;
+                else {
+                  const isLeader = Math.abs(curTargetDist - minOppDist) < 1e-6;
+                  const leaderMult = isLeader ? 1.35 : 0.45;
+                  const tm = (curTargetDist <= 4 ? 2.4 : 0.9) * leaderMult;
+                  score += (newDist - curTargetDist) * 8 * tm;
+                  if (!hasIrrational(target.value) && hasIrrational(act.nextVal)) score += 12 * tm;
+                  if (!hasImaginary(target.value) && hasImaginary(act.nextVal)) score += 14 * tm;
+                }
+              }
+              candidates.push({ cardUid: card.uid, targetIdx: target.idx, act, score });
+            }
+          }
+        }
+        candidates.sort((a, b) => b.score - a.score);
+        if (!candidates.length || candidates[0].score < -15) executeDiscardPass(cpu.hand[0].uid);
+        else executePlay(candidates[0].cardUid, candidates[0].targetIdx, candidates[0].act);
+      }
+
+      function esc(str) { return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+      function formatStatusTags(t) {
+        return t.integralActive ? "∫ Active (+C · shields from d/dx)" : "No active effects";
+      }
+      function renderCardHTML(card, selectable, isSelected) {
+        const m = CARD_META[card.id];
+        return `
+          <button type="button" class="game-card ${isSelected ? "selected" : ""}" data-uid="${card.uid}" ${selectable ? "" : "disabled"}>
+            <div class="card-top"><span>${esc(m.sym)}</span><span class="card-type-text">${esc(capitalize(m.type))}</span></div>
+            <div class="card-symbol type-${esc(m.type)}">${esc(m.sym)}</div>
+            <div><div class="card-name">${esc(m.name)}</div><div class="card-hint">${esc(m.hint)}</div></div>
+          </button>
+        `;
+      }
+
+      function renderToast() {
+        const el = document.getElementById("toastMsg");
+        if (!state || !state.toast) { el.classList.add("hidden"); el.textContent = ""; }
+        else { el.textContent = state.toast; el.className = "toast-banner"; }
+      }
+
+      function renderActionsBar(containerEl, activePlayer, targetPlayer, prefix, isOppStyle) {
+        if (state.gameOver || activePlayer.isCPU || state.selectedCardUid === null) {
+          containerEl.classList.add("hidden");
+          containerEl.innerHTML = "";
+          return;
+        }
+        const card = activePlayer.hand.find((c) => c.uid === state.selectedCardUid);
+        if (!card) { containerEl.classList.add("hidden"); containerEl.innerHTML = ""; return; }
+        const actions = getCardActionsForTarget(card.id, activePlayer, targetPlayer);
+        containerEl.classList.remove("hidden");
+        containerEl.innerHTML = `<span class="pile-label">${esc(prefix)}</span>` + actions.map((act, i) => {
+          const preview = act.legal ? `${formatValue(act.nextVal)}` : "Blocked";
+          const cls = act.legal ? (isOppStyle ? "action-btn opp-action" : "action-btn") : "action-btn blocked-btn";
+          return `<button type="button" class="${cls}" data-act-idx="${i}"><span>${esc(act.label)}</span><span class="preview-tag">→ ${esc(preview)}</span></button>`;
+        }).join("");
+        containerEl.querySelectorAll("button[data-act-idx]").forEach((btn) => {
+          btn.addEventListener("click", () => executePlay(card.uid, targetPlayer.idx, actions[Number(btn.getAttribute("data-act-idx"))]));
+        });
+      }
+
+      function getDisplayedMultiIdx() {
+        const active = state.players[state.turnIdx];
+        if (!active.isCPU && !active.finished) return state.turnIdx;
+        const activeHuman = state.players.findIndex((p) => !p.isCPU && !p.finished);
+        if (activeHuman !== -1) return activeHuman;
+        const h = state.players.findIndex((p) => !p.isCPU);
+        if (h !== -1) return h;
+        const a = state.players.findIndex((p) => !p.finished);
+        return a !== -1 ? a : 0;
+      }
+
+      function render() {
+        if (!state) return;
+        const isMulti = state.format === "multi";
+        document.getElementById("metaStatus").textContent = `${isMulti ? `Multiplayer (${state.players.length} Players · Own Targets)` : `Duel (${state.mode === "cpu" ? "vs Computer" : "2 Players"})`} · Turn ${state.turnNumber}`;
+
+        document.getElementById("oppZone").classList.toggle("hidden", isMulti);
+        document.getElementById("multiSection").classList.toggle("hidden", !isMulti);
+
+        const activeP = state.players[state.turnIdx];
+        const bottomIdx = isMulti ? getDisplayedMultiIdx() : (state.mode === "cpu" ? 0 : state.turnIdx);
+        const bottomP = state.players[bottomIdx];
+        const canInteract = !state.gameOver && !activeP.isCPU && !activeP.finished && state.turnIdx === bottomIdx && !state.awaitingHandoff;
+
+        document.getElementById("drawCount").textContent = String(state.drawPile.length);
+        const discardEl = document.getElementById("discardCardSlot");
+        discardEl.innerHTML = state.discardPile.length === 0 ? `<span class="deck-sub">Empty</span>` : renderCardHTML(state.discardPile[state.discardPile.length - 1], false, false);
+        document.getElementById("lastMoveLog").textContent = state.lastLog;
+        renderToast();
+
+        if (!isMulti) {
+          const topIdx = 1 - bottomIdx;
+          const topP = state.players[topIdx];
+          document.getElementById("oppName").textContent = topP.name;
+          document.getElementById("oppCardsCount").textContent = state.turnIdx === topIdx ? "Thinking…" : `${topP.hand.length} cards`;
+          document.getElementById("oppStatusTags").textContent = formatStatusTags(topP);
+          document.getElementById("oppValue").textContent = formatValue(topP.value);
+          const oppApprox = formatApprox(topP.value);
+          const oppApproxEl = document.getElementById("oppApprox");
+          oppApproxEl.textContent = oppApprox; oppApproxEl.classList.toggle("hidden", !oppApprox);
+          document.getElementById("oppZone").classList.toggle("active-turn", state.turnIdx === topIdx);
+          document.getElementById("oppHandEl").innerHTML = topP.hand.map(() => `<div class="card-back" aria-hidden="true">∑</div>`).join("");
+          document.getElementById("multiActions").classList.add("hidden");
+          renderActionsBar(document.getElementById("selfActions"), activeP, bottomP, "On Your Number:", false);
+          renderActionsBar(document.getElementById("oppActions"), activeP, topP, `On ${topP.name}:`, true);
+          document.getElementById("skipHandoffWrap").classList.toggle("hidden", state.mode !== "pvp");
+        } else {
+          document.getElementById("multiPromptLabel").textContent =
+            canInteract && state.selectedCardUid !== null
+              ? "All Players' Target Numbers — Click any active player card to target them"
+              : "All Players' Target Numbers — Reach 0 to stay safe; last player to zero loses";
+          const grid = document.getElementById("multiTargetsGrid");
+          grid.innerHTML = state.players.map((p) => {
+            const isTurn = p.idx === state.turnIdx && !p.finished;
+            const isSel = !p.finished && canInteract && state.selectedCardUid !== null && state.selectedTargetIdx === p.idx;
+            const approx = formatApprox(p.value);
+            const cardCls = p.finished ? "safe-player" : (isSel ? "selected-target" : (isTurn ? "active-turn" : ""));
+            const noteStyle = p.finished ? "color:#6ee7b7;" : "";
+            const noteText = p.finished ? `Safe (#${p.finishOrder})` : (isTurn ? (p.isCPU ? "Thinking…" : "Active Turn") : `${p.hand.length} cards`);
+            const footText = p.finished ? "Zeroed — Safe from losing" : formatStatusTags(p);
+            return `
+              <button type="button" class="multi-target-card ${cardCls}" data-pidx="${p.idx}" ${p.finished ? "disabled" : ""}>
+                <div class="multi-card-top">
+                  <span>${esc(p.name)}</span>
+                  <span class="turn-note" style="${noteStyle}">${esc(noteText)}</span>
+                </div>
+                <div class="multi-card-valbox">
+                  <span class="target-value">${esc(formatValue(p.value))}</span>
+                  ${approx ? `<span class="target-approx">${esc(approx)}</span>` : ""}
+                </div>
+                <div class="multi-card-foot">
+                  <span>${esc(footText)}</span>
+                  ${!p.finished && canInteract && state.selectedCardUid !== null ? `<span style="color:#6ee7b7;font-weight:700;">${isSel ? "Targeted" : "Click to target"}</span>` : ""}
+                </div>
+              </button>
+            `;
+          }).join("");
+          grid.querySelectorAll("button[data-pidx]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const pIdx = Number(btn.getAttribute("data-pidx"));
+              if (!canInteract || state.players[pIdx].finished) return;
+              state.selectedTargetIdx = pIdx;
+              clearToast(); render();
+            });
+          });
+          document.getElementById("selfActions").classList.add("hidden");
+          document.getElementById("oppActions").classList.add("hidden");
+          const targetP = state.players[state.selectedTargetIdx] || activeP;
+          renderActionsBar(
+            document.getElementById("multiActions"),
+            activeP,
+            targetP,
+            targetP.idx === activeP.idx ? `On Your Target (${targetP.name}):` : `On ${targetP.name}'s Target:`,
+            targetP.idx !== activeP.idx
+          );
+          document.getElementById("skipHandoffWrap").classList.toggle("hidden", state.players.filter((p) => !p.isCPU && !p.finished).length < 2);
+        }
+
+        document.getElementById("selfName").textContent = isMulti ? `${bottomP.name}'s Hand` : bottomP.name;
+        document.getElementById("selfTurnBadge").textContent = state.turnIdx === bottomIdx ? "Your Turn" : `${activeP.name}'s Turn`;
+        document.getElementById("selfStatusTags").textContent = formatStatusTags(bottomP);
+        document.getElementById("selfValue").textContent = formatValue(bottomP.value);
+        const selfApprox = formatApprox(bottomP.value);
+        const selfApproxEl = document.getElementById("selfApprox");
+        selfApproxEl.textContent = selfApprox; selfApproxEl.classList.toggle("hidden", !selfApprox);
+        document.getElementById("selfZone").classList.toggle("active-turn", state.turnIdx === bottomIdx);
+
+        const handEl = document.getElementById("selfHandEl");
+        handEl.innerHTML = bottomP.hand.map((c) => renderCardHTML(c, canInteract, c.uid === state.selectedCardUid)).join("");
+        handEl.querySelectorAll("button.game-card").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (!canInteract) return;
+            const uid = Number(btn.getAttribute("data-uid"));
+            state.selectedCardUid = state.selectedCardUid === uid ? null : uid;
+            clearToast(); sfxSelect(); render();
+          });
+        });
+
+        document.getElementById("discardPassBtn").disabled = !(canInteract && state.selectedCardUid !== null);
+      }
+
+      document.querySelectorAll("#formatGroup .choice-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#formatGroup .choice-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          config.format = btn.getAttribute("data-format");
+          document.getElementById("duelOptions").classList.toggle("hidden", config.format !== "duel");
+          document.getElementById("multiOptions").classList.toggle("hidden", config.format !== "multi");
+        });
+      });
+
+
+      document.querySelectorAll("#modeGroup .choice-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#modeGroup .choice-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          config.mode = btn.getAttribute("data-mode");
+        });
+      });
+
+      document.querySelectorAll("#countGroup .count-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#countGroup .count-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          config.playerCount = Number(btn.getAttribute("data-count"));
+          renderSeatToggles();
+        });
+      });
+
+      document.getElementById("startBtn").addEventListener("click", startNewGame);
+      document.getElementById("playAgainBtn").addEventListener("click", restartPreviousGame);
+      document.getElementById("backMenuBtn").addEventListener("click", returnToMenu);
+      document.getElementById("newGameBtn").addEventListener("click", returnToMenu);
+      document.getElementById("discardPassBtn").addEventListener("click", () => {
+        if (!state || state.selectedCardUid === null) return;
+        executeDiscardPass(state.selectedCardUid);
+      });
+      document.getElementById("revealHandBtn").addEventListener("click", () => {
+        if (!state) return;
+        state.awaitingHandoff = false;
+        document.getElementById("handoffOverlay").classList.add("hidden");
+        render();
+      });
+      document.getElementById("howToBtnStart").addEventListener("click", () => document.getElementById("howToOverlay").classList.remove("hidden"));
+      document.getElementById("howToBtnGame").addEventListener("click", () => document.getElementById("howToOverlay").classList.remove("hidden"));
+      document.getElementById("closeHowToBtn").addEventListener("click", () => document.getElementById("howToOverlay").classList.add("hidden"));
+      document.getElementById("soundBtn").addEventListener("click", (e) => {
+        soundEnabled = !soundEnabled;
+        e.currentTarget.textContent = `Sound: ${soundEnabled ? "On" : "Off"}`;
+      });
+    })();
+  </script>
+</body>
+</html>
