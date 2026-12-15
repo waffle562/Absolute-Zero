@@ -9,7 +9,11 @@ export interface CardFx3DProps {
   secondary: string;
   durationSec: number;
   reducedMotion?: boolean;
+  lite3d?: boolean;
 }
+
+const MAX_CONCURRENT_WEBGL = 2;
+let activeWebglCount = 0;
 
 /* ============================================================================
    SOFTWARE WEBGL PROBE (CACHED ONCE)
@@ -214,10 +218,12 @@ function createSymbolCanvasTexture(
   strokeColor: string,
   glowColor: string,
   mode: 'front' | 'depth' | 'flash',
-  anisotropy = 4
+  anisotropy = 4,
+  lowMemory = false
 ): THREE.CanvasTexture {
-  const width = 1024;
-  const height = 512;
+  const width = lowMemory ? 512 : 768;
+  const height = lowMemory ? 256 : 384;
+  const scaleRatio = width / 1024;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -225,7 +231,7 @@ function createSymbolCanvasTexture(
 
   if (ctx) {
     ctx.clearRect(0, 0, width, height);
-    const fontSize = fitSymbolFontSize(ctx, text, width - 84, 380);
+    const fontSize = fitSymbolFontSize(ctx, text, width - Math.round(64 * scaleRatio), Math.round(372 * scaleRatio));
     ctx.font = `800 ${fontSize}px "JetBrains Mono", "Plus Jakarta Sans", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -282,8 +288,8 @@ function createSubLabelCanvasTexture(
   secondaryHex: string,
   anisotropy = 4
 ): THREE.CanvasTexture {
-  const width = 680;
-  const height = 148;
+  const width = 512;
+  const height = 112;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -291,11 +297,11 @@ function createSubLabelCanvasTexture(
 
   if (ctx) {
     ctx.clearRect(0, 0, width, height);
-    let subFontSize = 62;
+    let subFontSize = 46;
     ctx.font = `800 ${subFontSize}px "JetBrains Mono", "Plus Jakarta Sans", system-ui, sans-serif`;
     const m = ctx.measureText(text).width;
-    if (m > width - 48 && m > 0) {
-      subFontSize = Math.max(28, Math.floor(subFontSize * ((width - 48) / m)));
+    if (m > width - 36 && m > 0) {
+      subFontSize = Math.max(22, Math.floor(subFontSize * ((width - 36) / m)));
       ctx.font = `800 ${subFontSize}px "JetBrains Mono", "Plus Jakarta Sans", system-ui, sans-serif`;
     }
     ctx.textAlign = 'center';
@@ -304,12 +310,12 @@ function createSubLabelCanvasTexture(
     const cx = width / 2;
     const cy = height / 2;
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 14;
+    ctx.lineWidth = 10;
     ctx.strokeStyle = 'rgba(4, 8, 15, 0.96)';
     ctx.strokeText(text, cx, cy);
 
     ctx.shadowColor = accentHex;
-    ctx.shadowBlur = 14;
+    ctx.shadowBlur = 10;
     ctx.fillStyle = secondaryHex;
     ctx.fillText(text, cx, cy);
   }
@@ -336,7 +342,119 @@ function easeOutCubic(x: number): number {
   return 1 - Math.pow(1 - t, 3);
 }
 
-function createSparkTexture(): THREE.CanvasTexture {
+type CardMotionMode =
+  | 'slash'
+  | 'orbital'
+  | 'surge'
+  | 'cleave'
+  | 'vortex'
+  | 'anvil'
+  | 'clamp'
+  | 'harmonic'
+  | 'quarter'
+  | 'implosion'
+  | 'curse'
+  | 'seal'
+  | 'pulse'
+  | 'converge'
+  | 'flip'
+  | 'morph'
+  | 'tumble'
+  | 'detonate'
+  | 'storm'
+  | 'snatch'
+  | 'ritual'
+  | 'speed';
+
+interface CardMotionProfile {
+  mode: CardMotionMode;
+  heavy: boolean;
+  angleRad: number;
+  phaseOffset: number;
+}
+
+function getCardMotionProfile(cardId: string, isAttack?: boolean): CardMotionProfile {
+  switch (cardId) {
+    case '1':
+      return { mode: 'slash', heavy: Boolean(isAttack), angleRad: -0.45, phaseOffset: 0 };
+    case '2':
+      return { mode: 'slash', heavy: Boolean(isAttack), angleRad: 0.45, phaseOffset: 0.4 };
+    case '3':
+      return { mode: 'slash', heavy: true, angleRad: -0.62, phaseOffset: 0.8 };
+    case '5':
+      return { mode: 'slash', heavy: true, angleRad: 0.55, phaseOffset: 1.2 };
+    case '8':
+      return { mode: 'slash', heavy: true, angleRad: 0.0, phaseOffset: 1.8 };
+    case 'r2':
+      return { mode: 'orbital', heavy: Boolean(isAttack), angleRad: 0.785, phaseOffset: 0 };
+    case 'e':
+      return { mode: 'orbital', heavy: Boolean(isAttack), angleRad: 0.35, phaseOffset: 1.1 };
+    case 'pi':
+      return { mode: 'orbital', heavy: Boolean(isAttack), angleRad: -0.35, phaseOffset: 2.2 };
+    case 'mul2':
+    case 'triple':
+    case 'sq':
+    case 'cube':
+    case 'exp2':
+    case 'fact':
+      return { mode: 'surge', heavy: true, angleRad: 0, phaseOffset: cardId === 'triple' || cardId === 'cube' ? 0.5 : 0 };
+    case 'div2':
+    case 'deriv':
+      return { mode: 'cleave', heavy: cardId === 'deriv', angleRad: cardId === 'div2' ? 0 : -0.35, phaseOffset: 0 };
+    case 'sqrt':
+    case 'cbrt':
+    case 'ln':
+      return { mode: 'vortex', heavy: cardId === 'ln', angleRad: cardId === 'cbrt' ? 2.1 : 1.0, phaseOffset: 0 };
+    case 'floor':
+      return { mode: 'anvil', heavy: true, angleRad: 0, phaseOffset: 0 };
+    case 'abs':
+      return { mode: 'clamp', heavy: Boolean(isAttack), angleRad: 0, phaseOffset: 0 };
+    case 'sin':
+      return { mode: 'harmonic', heavy: Boolean(isAttack), angleRad: 0, phaseOffset: 0 };
+    case 'cos':
+      return { mode: 'harmonic', heavy: Boolean(isAttack), angleRad: 0, phaseOffset: Math.PI * 0.5 };
+    case 'i':
+      return { mode: 'quarter', heavy: Boolean(isAttack), angleRad: Math.PI * 0.5, phaseOffset: 0 };
+    case 'zero':
+    case 'hole':
+      return { mode: 'implosion', heavy: true, angleRad: 0, phaseOffset: cardId === 'hole' ? 0.5 : 0 };
+    case 'integ':
+    case 'plague':
+      return { mode: 'curse', heavy: true, angleRad: 0, phaseOffset: cardId === 'plague' ? 0.8 : 0 };
+    case 'lim':
+    case 'cap2':
+    case 'block':
+      return { mode: 'seal', heavy: cardId === 'block', angleRad: 0, phaseOffset: 0 };
+    case 'delta':
+    case 'nabla':
+      return { mode: 'pulse', heavy: true, angleRad: cardId === 'nabla' ? Math.PI : 0, phaseOffset: 0 };
+    case 'sigma':
+      return { mode: 'converge', heavy: Boolean(isAttack), angleRad: 0, phaseOffset: 0 };
+    case 'swap':
+      return { mode: 'flip', heavy: Boolean(isAttack), angleRad: 0, phaseOffset: 0 };
+    case 'morph':
+      return { mode: 'morph', heavy: Boolean(isAttack), angleRad: 0, phaseOffset: 0 };
+    case 'die':
+      return { mode: 'tumble', heavy: Boolean(isAttack), angleRad: 0, phaseOffset: 0 };
+    case 'bomb':
+    case 'nuke':
+      return { mode: 'detonate', heavy: true, angleRad: 0, phaseOffset: cardId === 'nuke' ? 0.6 : 0 };
+    case 'storm':
+      return { mode: 'storm', heavy: true, angleRad: 0, phaseOffset: 0 };
+    case 'thief':
+      return { mode: 'snatch', heavy: true, angleRad: -0.22, phaseOffset: 0 };
+    case 'pact':
+      return { mode: 'ritual', heavy: true, angleRad: 0, phaseOffset: 0 };
+    case 'double':
+      return { mode: 'speed', heavy: Boolean(isAttack), angleRad: 0, phaseOffset: 0 };
+    default:
+      return { mode: 'slash', heavy: Boolean(isAttack), angleRad: -0.35, phaseOffset: 0 };
+  }
+}
+
+let cachedSparkCanvas: HTMLCanvasElement | null = null;
+function getSparkCanvas(): HTMLCanvasElement {
+  if (cachedSparkCanvas) return cachedSparkCanvas;
   const size = 64;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -350,7 +468,12 @@ function createSparkTexture(): THREE.CanvasTexture {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
   }
-  const tex = new THREE.CanvasTexture(canvas);
+  cachedSparkCanvas = canvas;
+  return canvas;
+}
+
+function createSparkTexture(): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(getSparkCanvas());
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
@@ -364,8 +487,9 @@ function createExtrudedSymbolGroup(
   text: string,
   accent: string,
   secondary: string,
-  anisotropy: number
-): { group: THREE.Group; flashMat: THREE.MeshBasicMaterial } {
+  anisotropy: number,
+  lowMemory: boolean
+): { group: THREE.Group; flashMat: THREE.MeshBasicMaterial; flashTex: THREE.CanvasTexture } {
   const group = new THREE.Group();
   const planeGeo = new THREE.PlaneGeometry(4.4, 2.2);
 
@@ -376,7 +500,8 @@ function createExtrudedSymbolGroup(
     darkenHex(accent, 0.24),
     accent,
     'front',
-    anisotropy
+    anisotropy,
+    lowMemory
   );
   const depthTex = createSymbolCanvasTexture(
     text,
@@ -385,7 +510,8 @@ function createExtrudedSymbolGroup(
     darkenHex(accent, 0.36),
     accent,
     'depth',
-    anisotropy
+    anisotropy,
+    lowMemory
   );
   const flashTex = createSymbolCanvasTexture(
     text,
@@ -394,7 +520,8 @@ function createExtrudedSymbolGroup(
     accent,
     accent,
     'flash',
-    anisotropy
+    anisotropy,
+    lowMemory
   );
 
   const frontMat = new THREE.MeshBasicMaterial({
@@ -404,9 +531,9 @@ function createExtrudedSymbolGroup(
     side: THREE.DoubleSide,
   });
 
-  // 12 crisp extruded 3D thickness slices behind the face
-  const sliceCount = 12;
-  const totalDepth = 0.26;
+  // 7 crisp extruded 3D thickness slices behind the face (42% fewer draw calls)
+  const sliceCount = 7;
+  const totalDepth = 0.24;
   for (let i = 0; i < sliceCount; i++) {
     const frac = i / sliceCount;
     const shade = 0.28 + frac * 0.5;
@@ -439,7 +566,7 @@ function createExtrudedSymbolGroup(
   flashMesh.position.z = totalDepth * 0.5 + 0.028;
   group.add(flashMesh);
 
-  return { group, flashMat };
+  return { group, flashMat, flashTex };
 }
 
 /* ============================================================================
@@ -549,14 +676,23 @@ export function CardFx3D({
   secondary,
   durationSec,
   reducedMotion = false,
+  lite3d = false,
 }: CardFx3DProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const [fallbackMode, setFallbackMode] = useState(false);
+  const [fallbackMode, setFallbackMode] = useState(lite3d);
   const symbols = formatEffectSymbols(event);
 
   useEffect(() => {
+    if (lite3d) {
+      setFallbackMode(true);
+      return;
+    }
     const container = mountRef.current;
     if (!container) return;
+    if (activeWebglCount >= MAX_CONCURRENT_WEBGL) {
+      setFallbackMode(true);
+      return;
+    }
 
     const isSoftwareGl = detectSoftwareWebGL();
     let renderer: THREE.WebGLRenderer;
@@ -571,13 +707,22 @@ export function CardFx3D({
       return;
     }
 
+    activeWebglCount += 1;
+    let slotReleased = false;
+    const releaseSlot = () => {
+      if (!slotReleased) {
+        slotReleased = true;
+        activeWebglCount = Math.max(0, activeWebglCount - 1);
+      }
+    };
+
     let rafId = 0;
     let pollTimeoutId = 0;
     let disposed = false;
 
     try {
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
       renderer.setClearColor(0x000000, 0);
 
       const canvas = renderer.domElement;
@@ -596,31 +741,23 @@ export function CardFx3D({
       camera.position.set(0, 0, baseCamZ);
       renderer.setSize(width0, height0, false);
 
-      const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy?.() || 4);
+      const maxAniso = isSoftwareGl ? 1 : Math.min(4, renderer.capabilities.getMaxAnisotropy?.() || 2);
 
       // Hero 3D Extruded Symbol & Number Assembly
-      const { group: heroGroup, flashMat } = createExtrudedSymbolGroup(
+      const { group: heroGroup, flashMat, flashTex } = createExtrudedSymbolGroup(
         symbols.main,
         accent,
         secondary,
-        maxAniso
+        maxAniso,
+        isSoftwareGl
       );
       const baseY = symbols.sub ? 0.2 : 0;
       heroGroup.position.y = baseY;
       scene.add(heroGroup);
 
-      // Single crisp impact echo of the same symbol/number (fades cleanly after slam, zero circling)
-      const echoTex = createSymbolCanvasTexture(
-        symbols.main,
-        '#ffffff',
-        secondary,
-        accent,
-        accent,
-        'flash',
-        maxAniso
-      );
+      // Reuse flashTex for impact echo mesh (eliminates duplicate 768x384 texture upload)
       const echoMat = new THREE.MeshBasicMaterial({
-        map: echoTex,
+        map: flashTex,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
@@ -686,28 +823,68 @@ export function CardFx3D({
       wave2Mesh.position.set(0, baseY, -0.05);
       scene.add(wave2Mesh);
 
-      // 3D Impact Spark Burst Particles
-      const sparkCount = 42;
+      // 3D Impact Spark Burst Particles tailored to the card's attack physics
+      const cardId = event.cardId;
+      const profile = getCardMotionProfile(cardId, event.isAttack);
+      const sparkCount = profile.mode === 'detonate' || profile.mode === 'storm' ? 56 : 42;
       const sparkPositions = new Float32Array(sparkCount * 3);
-      const sparkVel: Array<{ vx: number; vy: number; vz: number }> = [];
+      const sparkVel: Array<{ vx: number; vy: number; vz: number; sx: number; sy: number }> = [];
       for (let i = 0; i < sparkCount; i++) {
-        const angle = (i / sparkCount) * Math.PI * 2 + (i % 3) * 0.17;
+        const baseAngle = (i / sparkCount) * Math.PI * 2 + (i % 3) * 0.17;
         const speed = 1.6 + ((i * 37) % 10) * 0.24;
-        sparkPositions[i * 3] = 0;
-        sparkPositions[i * 3 + 1] = baseY;
+        let vx = Math.cos(baseAngle) * speed;
+        let vy = Math.sin(baseAngle) * speed * 0.72;
+        const vz = ((i % 5) - 2) * 0.28;
+        let sx = 0;
+        let sy = baseY;
+
+        if (profile.mode === 'slash') {
+          const dir = i % 2 === 0 ? 1 : -1;
+          const jitter = ((i % 7) - 3) * 0.14;
+          const sliceAng = profile.angleRad + jitter;
+          vx = Math.cos(sliceAng) * dir * (2.1 + (i % 5) * 0.35);
+          vy = Math.sin(sliceAng) * dir * (2.1 + (i % 5) * 0.35);
+        } else if (profile.mode === 'surge') {
+          vx = ((i % 9) - 4) * 0.42;
+          vy = 1.15 + ((i * 19) % 10) * 0.24;
+          sy = baseY - 0.55;
+        } else if (profile.mode === 'cleave') {
+          vx = (i % 2 === 0 ? 1 : -1) * (1.2 + (i % 6) * 0.36);
+          vy = ((i % 7) - 3) * 0.24;
+        } else if (profile.mode === 'anvil') {
+          vx = (i % 2 === 0 ? 1 : -1) * (1.5 + (i % 8) * 0.28);
+          vy = 0.25 + (i % 4) * 0.22;
+          sy = baseY - 0.48;
+        } else if (profile.mode === 'clamp') {
+          sx = (i % 2 === 0 ? -1 : 1) * 1.4;
+          vx = -Math.sign(sx) * (1.8 + (i % 5) * 0.25);
+          vy = ((i % 7) - 3) * 0.3;
+        } else if (profile.mode === 'implosion' || profile.mode === 'converge') {
+          const r = 1.7 + (i % 4) * 0.25;
+          sx = Math.cos(baseAngle) * r;
+          sy = baseY + Math.sin(baseAngle) * r * 0.7;
+          vx = -sx * 1.35;
+          vy = -(sy - baseY) * 1.35;
+        } else if (profile.mode === 'harmonic') {
+          vx = (i / sparkCount - 0.5) * 3.8;
+          vy = Math.sin(i * 0.7 + profile.phaseOffset) * 1.1;
+        } else if (profile.mode === 'detonate') {
+          const burst = 2.1 + ((i * 29) % 10) * 0.32;
+          vx = Math.cos(baseAngle) * burst;
+          vy = Math.sin(baseAngle) * burst * 0.85;
+        }
+
+        sparkPositions[i * 3] = sx;
+        sparkPositions[i * 3 + 1] = sy;
         sparkPositions[i * 3 + 2] = 0.1;
-        sparkVel.push({
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed * 0.72,
-          vz: ((i % 5) - 2) * 0.28,
-        });
+        sparkVel.push({ vx, vy, vz, sx, sy });
       }
       const sparkGeo = new THREE.BufferGeometry();
       sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
       const sparkMat = new THREE.PointsMaterial({
         map: createSparkTexture(),
         color: new THREE.Color(secondary),
-        size: 0.26,
+        size: profile.mode === 'detonate' || profile.mode === 'storm' ? 0.32 : 0.26,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
@@ -741,27 +918,7 @@ export function CardFx3D({
 
       const startMs = performance.now();
       const speedScale = Math.max(0.3, durationSec / 4.5);
-      const cardId = event.cardId;
-      const isHeavySlam =
-        event.isAttack ||
-        cardId === 'mul2' ||
-        cardId === 'triple' ||
-        cardId === 'sq' ||
-        cardId === 'cube' ||
-        cardId === 'fact' ||
-        cardId === 'exp2' ||
-        cardId === 'bomb' ||
-        cardId === 'plague' ||
-        cardId === 'storm' ||
-        cardId === 'pact' ||
-        cardId === 'hole' ||
-        cardId === 'nuke' ||
-        cardId === 'block' ||
-        cardId === 'integ' ||
-        cardId === 'delta' ||
-        cardId === 'nabla' ||
-        cardId === '5' ||
-        cardId === '8';
+      const isHeavySlam = profile.heavy;
 
       const gl = renderer.getContext() as WebGL2RenderingContext;
       const afterDraw = (cb: () => void) => {
@@ -806,10 +963,6 @@ export function CardFx3D({
         const t = reducedMotion ? 0.35 : elapsedRaw;
         const sT = t / speedScale;
 
-        // Competitive 3-phase timing:
-        // 1) 0.00 -> 0.16s: Decisive kinetic slam into lock
-        // 2) 0.16 -> 0.38s: Firm impact recoil + specular flash + single symbol echo
-        // 3) 0.38 -> end:   Authoritative locked-in stance with subtle studio 3D angle sweep
         const slamP = Math.min(1, sT / 0.16);
         const slamEase = easeOutExpo(slamP);
 
@@ -819,23 +972,96 @@ export function CardFx3D({
 
         const startScale = isHeavySlam ? 2.15 : 1.65;
         let heroScale = startScale - (startScale - 1.0) * slamEase + recoil;
-        let heroZ = (isHeavySlam ? 1.8 : 1.05) * (1 - slamEase);
+        let heroX = 0;
         let heroY = baseY;
+        let heroZ = (isHeavySlam ? 1.8 : 1.05) * (1 - slamEase);
         let rotX = (1 - slamEase) * (isHeavySlam ? -0.38 : -0.18);
         let rotY = 0;
         let rotZ = 0;
+        let camOffsetX = 0;
+        let camOffsetY = 0;
 
-        if (cardId === 'swap') {
-          // Crisp 180-degree tactical flip into lock
+        // Card-family specific 3D kinetic choreography
+        if (profile.mode === 'flip') {
           const flipP = easeOutCubic(Math.min(1, sT / 0.34));
           rotY = Math.PI * (1 - flipP);
           heroScale = 0.8 + 0.2 * flipP + recoil;
-          heroZ = 0.4 * Math.sin(flipP * Math.PI);
-        } else if (sT > 0.16) {
-          // Dignified, minimal 3D studio angle reveal — zero wobbling or bobbing
-          const holdT = sT - 0.16;
+          heroZ = 0.45 * Math.sin(flipP * Math.PI);
+        } else if (profile.mode === 'morph') {
+          const spinP = easeOutCubic(Math.min(1, sT / 0.38));
+          rotY = Math.PI * 2 * (1 - spinP);
+          rotX = Math.PI * 0.4 * (1 - spinP);
+          heroScale = 0.72 + 0.28 * spinP + recoil;
+        } else if (profile.mode === 'tumble') {
+          const rollP = easeOutCubic(Math.min(1, sT / 0.42));
+          rotX = Math.PI * 2.2 * (1 - rollP);
+          rotY = Math.PI * 1.5 * (1 - rollP);
+          rotZ = Math.PI * (1 - rollP);
+          heroY = baseY + Math.sin(rollP * Math.PI) * 0.45;
+          heroScale = 0.85 + 0.15 * rollP + recoil;
+        } else if (profile.mode === 'quarter') {
+          const qP = easeOutExpo(Math.min(1, sT / 0.28));
+          rotZ = (Math.PI / 2) * (1 - qP);
+          rotY = -0.35 * (1 - qP);
+          heroScale = 1.45 - 0.45 * qP + recoil;
+        } else if (profile.mode === 'anvil') {
+          const dropP = easeOutExpo(Math.min(1, sT / 0.17));
+          heroY = baseY + (1 - dropP) * 1.35 + (settleP < 1 ? Math.abs(Math.sin(settleP * Math.PI)) * 0.08 : 0);
+          heroZ = (1 - dropP) * 0.45;
+          heroScale = 1.2 - 0.2 * dropP;
+        } else if (profile.mode === 'slash') {
+          const slashP = easeOutExpo(Math.min(1, sT / 0.15));
+          const sweep = 1 - slashP;
+          heroX = Math.cos(profile.angleRad) * sweep * 1.15;
+          heroY = baseY + Math.sin(profile.angleRad) * sweep * 0.85;
+          rotZ = profile.angleRad * 0.22 * sweep;
+        } else if (profile.mode === 'surge') {
+          const surgeP = easeOutExpo(Math.min(1, sT / 0.18));
+          heroY = baseY - (1 - surgeP) * 0.75;
+          heroScale = 0.7 + 0.3 * surgeP + (settleP < 1 ? Math.sin(settleP * Math.PI) * 0.12 : 0);
+        } else if (profile.mode === 'cleave') {
+          const cleaveP = easeOutExpo(Math.min(1, sT / 0.15));
+          heroY = baseY + (1 - cleaveP) * 0.9;
+          rotZ = (profile.angleRad || 0.18) * (1 - cleaveP);
+        } else if (profile.mode === 'vortex') {
+          const vortexP = easeOutCubic(Math.min(1, sT / 0.32));
+          rotZ = (1 - vortexP) * Math.PI * 1.4;
+          heroScale = 1.65 - 0.65 * vortexP + recoil;
+        } else if (profile.mode === 'implosion') {
+          const impP = easeOutExpo(Math.min(1, sT / 0.24));
+          heroScale = sT < 0.1 ? 0.28 + 0.72 * (sT / 0.1) : 1.38 - 0.38 * impP + recoil;
+          rotZ = (1 - impP) * 0.6;
+        } else if (profile.mode === 'harmonic') {
+          const waveP = easeOutCubic(Math.min(1, sT / 0.36));
+          heroX = -(1 - waveP) * 0.9;
+          heroY = baseY + Math.sin(sT * 18 + profile.phaseOffset) * 0.22 * (1 - waveP);
+          rotZ = Math.cos(sT * 16 + profile.phaseOffset) * 0.14 * (1 - waveP);
+        } else if (profile.mode === 'snatch') {
+          const dartP = easeOutExpo(Math.min(1, sT / 0.18));
+          heroX = (1 - dartP) * -1.35 + (settleP < 1 ? Math.sin(settleP * Math.PI) * 0.18 : 0);
+          rotZ = -0.18 * (1 - dartP);
+        } else if (profile.mode === 'speed') {
+          const kick1 = Math.min(1, sT / 0.1);
+          const kick2 = Math.min(1, Math.max(0, sT - 0.1) / 0.12);
+          heroX = (1 - easeOutExpo(kick1)) * -0.9 + (kick2 > 0 && kick2 < 1 ? Math.sin(kick2 * Math.PI) * 0.25 : 0);
+          heroScale = 1.15 - 0.15 * kick2 + recoil;
+        } else if (profile.mode === 'detonate' || profile.mode === 'storm') {
+          if (!reducedMotion && sT >= 0.1 && sT <= 0.45) {
+            const decay = 1 - (sT - 0.1) / 0.35;
+            camOffsetX = Math.sin(sT * 85) * 0.085 * decay;
+            camOffsetY = Math.cos(sT * 98) * 0.065 * decay;
+          }
+        }
+
+        if (
+          sT > 0.22 &&
+          profile.mode !== 'flip' &&
+          profile.mode !== 'morph' &&
+          profile.mode !== 'tumble'
+        ) {
+          const holdT = sT - 0.22;
           const driftRamp = Math.min(1, holdT / 0.6);
-          rotY = Math.sin(holdT * 0.85) * 0.11 * driftRamp;
+          rotY = Math.sin(holdT * 0.85 + profile.phaseOffset) * 0.11 * driftRamp;
           rotX = -0.04 + Math.cos(holdT * 0.65) * 0.03 * driftRamp;
         }
 
@@ -847,7 +1073,7 @@ export function CardFx3D({
         }
 
         heroGroup.scale.setScalar(heroScale);
-        heroGroup.position.set(0, heroY, heroZ);
+        heroGroup.position.set(heroX, heroY, heroZ);
         heroGroup.rotation.set(rotX, rotY, rotZ);
 
         // Specular impact flash peaks right as the symbol locks at sT = 0.16s
@@ -855,14 +1081,14 @@ export function CardFx3D({
         const flashAlpha =
           sT < 0.13
             ? 0
-            : Math.max(0, 1 - flashWindow / 0.28) * (isHeavySlam ? 0.85 : 0.6);
+            : Math.max(0, 1 - flashWindow / 0.28) * (isHeavySlam ? 0.88 : 0.62);
         flashMat.opacity = reducedMotion ? 0 : flashAlpha;
 
         // Single clean symbol echo pulse on impact (no circling!)
         if (!reducedMotion && sT >= 0.14 && sT <= 0.56) {
           const echoP = (sT - 0.14) / 0.42;
           const echoEase = easeOutCubic(echoP);
-          echoMesh.scale.setScalar(1.0 + echoEase * 0.48);
+          echoMesh.scale.setScalar(1.0 + echoEase * (profile.mode === 'detonate' ? 0.64 : 0.48));
           echoMesh.position.set(0, baseY, 0.18 + echoEase * 0.22);
           echoMat.opacity = (1 - echoEase) * 0.48;
         } else {
@@ -877,22 +1103,32 @@ export function CardFx3D({
           subMesh.rotation.y = rotY * 0.55;
         }
 
-        // Tight camera Z-punch on slam (settles cleanly to baseCamZ)
+        // Tight camera Z-punch on slam + seismic shake on heavy explosive cards
         const camPunch =
           !reducedMotion && sT >= 0.12 && sT <= 0.42
-            ? Math.sin(((sT - 0.12) / 0.3) * Math.PI) * (isHeavySlam ? 0.22 : 0.12)
+            ? Math.sin(((sT - 0.12) / 0.3) * Math.PI) * (isHeavySlam ? 0.24 : 0.12)
             : 0;
-        camera.position.set(0, 0, baseCamZ - camPunch);
+        camera.position.set(camOffsetX, camOffsetY, baseCamZ - camPunch);
         camera.lookAt(0, 0, 0);
 
         // Animate 3D Energy Halo & Dual Shockwave Rings
-        haloMesh.rotation.z = sT * 1.1;
+        haloMesh.rotation.z = sT * (profile.mode === 'vortex' ? -2.2 : 1.15);
         haloMesh.rotation.x = Math.sin(sT * 0.9) * 0.22;
-        haloMat.opacity = reducedMotion ? 0.18 : Math.max(0, 0.28 - (remaining < 0.45 ? (0.45 - remaining) * 0.6 : 0));
+        haloMat.opacity = reducedMotion
+          ? 0.18
+          : Math.max(0, 0.28 - (remaining < 0.45 ? (0.45 - remaining) * 0.6 : 0));
 
         if (!reducedMotion && sT >= 0.13 && sT <= 0.85) {
           const w1 = easeOutCubic((sT - 0.13) / 0.65);
-          wave1Mesh.scale.setScalar(0.5 + w1 * 2.8);
+          if (profile.mode === 'implosion') {
+            wave1Mesh.scale.setScalar(2.6 - w1 * 2.1);
+          } else if (profile.mode === 'anvil') {
+            wave1Mesh.scale.set(0.7 + w1 * 3.1, 0.35 + w1 * 0.6, 1);
+            wave1Mesh.position.y = baseY - 0.35;
+          } else {
+            wave1Mesh.scale.setScalar(0.5 + w1 * (profile.mode === 'detonate' ? 3.3 : 2.8));
+            wave1Mesh.position.y = baseY;
+          }
           wave1Mesh.rotation.x = 0.22;
           wave1Mat.opacity = (1 - w1) * 0.72;
         } else {
@@ -914,15 +1150,22 @@ export function CardFx3D({
           const posAttr = sparkGeo.getAttribute('position') as THREE.BufferAttribute;
           for (let i = 0; i < sparkCount; i++) {
             const v = sparkVel[i];
-            posAttr.setXYZ(i, v.vx * spT * 0.95, baseY + v.vy * spT * 0.95, 0.1 + v.vz * spT);
+            posAttr.setXYZ(
+              i,
+              v.sx + v.vx * spT * 0.95,
+              v.sy + v.vy * spT * 0.95,
+              0.1 + v.vz * spT
+            );
           }
           posAttr.needsUpdate = true;
-          sparkMat.opacity = (1 - spNorm) * 0.88;
+          sparkMat.opacity = (1 - spNorm) * 0.9;
         } else {
           sparkMat.opacity = 0;
         }
 
-        renderer.render(scene, camera);
+        if (!document.hidden) {
+          renderer.render(scene, camera);
+        }
 
         if (isSoftwareGl) {
           afterDraw(tick);
@@ -935,6 +1178,7 @@ export function CardFx3D({
 
       return () => {
         disposed = true;
+        releaseSlot();
         window.cancelAnimationFrame(rafId);
         if (pollTimeoutId) window.clearTimeout(pollTimeoutId);
         ro?.disconnect();
@@ -960,10 +1204,11 @@ export function CardFx3D({
         }
       };
     } catch {
+      releaseSlot();
       renderer.dispose();
       setFallbackMode(true);
     }
-  }, [accent, durationSec, event.cardId, event.isAttack, reducedMotion, secondary, symbols.main, symbols.sub]);
+  }, [accent, durationSec, event.cardId, event.isAttack, lite3d, reducedMotion, secondary, symbols.main, symbols.sub]);
 
   if (fallbackMode) {
     return (
@@ -978,3 +1223,5 @@ export function CardFx3D({
 
   return <div ref={mountRef} className="pointer-events-none absolute inset-0 z-10 w-full h-full" />;
 }
+
+export default CardFx3D;

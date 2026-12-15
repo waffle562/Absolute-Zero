@@ -2,25 +2,49 @@
 
 @layer base {
   :root {
-    --font-display: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-display: 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #072018;
+    background-color: #051510;
     color: #f8fafc;
     margin: 0;
     min-height: 100dvh;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
   }
 
   button,
   a,
-  input {
+  input,
+  select {
     touch-action: manipulation;
+  }
+
+  button {
+    transition:
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms ease,
+      background-color 150ms ease,
+      border-color 150ms ease,
+      filter 150ms ease,
+      opacity 150ms ease;
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.96);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #fbbf24;
+    outline-offset: 2px;
   }
 }
 
@@ -34,7 +58,449 @@
 }
 
 .felt-surface {
-  background: radial-gradient(ellipse at 50% 30%, #144d3a 0%, #0b2e23 65%, #061c15 100%);
+  background-color: #03110c;
+  background-image:
+    radial-gradient(ellipse 88% 58% at 50% 10%, rgba(16, 145, 98, 0.38) 0%, rgba(11, 66, 52, 0.3) 48%, rgba(3, 15, 11, 0.9) 100%),
+    radial-gradient(circle at 12% 84%, rgba(245, 158, 11, 0.14) 0%, transparent 46%),
+    radial-gradient(circle at 88% 82%, rgba(56, 189, 248, 0.12) 0%, transparent 46%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.014) 0px,
+      rgba(255, 255, 255, 0.014) 1px,
+      transparent 1px,
+      transparent 10px
+    ),
+    linear-gradient(to right, rgba(110, 231, 183, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(110, 231, 183, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 20px 20px, 40px 40px, 40px 40px;
+}
+
+.chaos-arena-surface {
+  background-color: #120308;
+  background-image:
+    radial-gradient(ellipse 88% 58% at 50% 10%, rgba(190, 24, 60, 0.42) 0%, rgba(76, 10, 28, 0.36) 48%, rgba(12, 2, 6, 0.92) 100%),
+    radial-gradient(circle at 12% 84%, rgba(249, 115, 22, 0.16) 0%, transparent 46%),
+    radial-gradient(circle at 88% 82%, rgba(217, 70, 239, 0.13) 0%, transparent 46%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(254, 202, 202, 0.016) 0px,
+      rgba(254, 202, 202, 0.016) 1px,
+      transparent 1px,
+      transparent 10px
+    ),
+    linear-gradient(to right, rgba(248, 113, 113, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(248, 113, 113, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 20px 20px, 40px 40px, 40px 40px;
+}
+
+/* Crisp opaque panels on Android/tablet; frosted translucent glass on PC so the moving backdrop shines through */
+.arena-panel {
+  background: linear-gradient(180deg, rgba(10, 41, 31, 0.94) 0%, rgba(5, 22, 16, 0.96) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(167, 243, 208, 0.16),
+    0 12px 26px -10px rgba(0, 0, 0, 0.56);
+}
+
+.arena-panel-chaos {
+  background: linear-gradient(180deg, rgba(40, 9, 19, 0.94) 0%, rgba(21, 4, 10, 0.96) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(254, 202, 202, 0.18),
+    0 12px 26px -10px rgba(0, 0, 0, 0.62);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arena-panel {
+    background: linear-gradient(180deg, rgba(9, 36, 27, 0.7) 0%, rgba(4, 18, 13, 0.78) 100%);
+    backdrop-filter: blur(6px);
+  }
+
+  .arena-panel-chaos {
+    background: linear-gradient(180deg, rgba(36, 8, 17, 0.7) 0%, rgba(18, 3, 9, 0.78) 100%);
+    backdrop-filter: blur(6px);
+  }
+}
+
+.arena-bg-layer {
+  overflow: hidden;
+  contain: strict;
+}
+
+.arena-grid-std {
+  background-image:
+    linear-gradient(to right, rgba(52, 211, 153, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.09) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.arena-grid-chaos {
+  background-image:
+    linear-gradient(to right, rgba(248, 113, 113, 0.13) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(249, 115, 22, 0.11) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+/* ============================================================================
+   PC MOVING BACKGROUND ANIMATIONS
+   ============================================================================ */
+
+@keyframes gridDrift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-64px, -64px, 0);
+  }
+}
+
+@keyframes beamSweep {
+  0% {
+    transform: translate3d(-45vw, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(135vw, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes waveGlideA {
+  0%, 100% {
+    transform: translate3d(-10%, -16px, 0) rotate(-4deg) scale(1);
+    opacity: 0.78;
+  }
+  50% {
+    transform: translate3d(10%, 22px, 0) rotate(3deg) scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes waveGlideB {
+  0%, 100% {
+    transform: translate3d(10%, 18px, 0) rotate(3deg) scale(1.06);
+    opacity: 0.76;
+  }
+  50% {
+    transform: translate3d(-10%, -20px, 0) rotate(-3deg) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes orbDriftA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(110px, 75px, 0) scale(1.14);
+  }
+}
+
+@keyframes orbDriftB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-105px, -78px, 0) scale(1.16);
+  }
+}
+
+@keyframes orbPulseC {
+  0%, 100% {
+    transform: translate3d(-50%, 18px, 0) scale(0.94);
+    opacity: 0.68;
+  }
+  50% {
+    transform: translate3d(-50%, -28px, 0) scale(1.14);
+    opacity: 1;
+  }
+}
+
+@keyframes arenaSpinCW {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes arenaSpinCCW {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes sparkFloat {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(45deg) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.92;
+  }
+  82% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(32px, -82vh, 0) rotate(315deg) scale(1.2);
+    opacity: 0;
+  }
+}
+
+@keyframes glyphFloat {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0;
+  }
+  16% {
+    opacity: 0.85;
+  }
+  82% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(-24px, -84vh, 0) scale(1.12);
+    opacity: 0;
+  }
+}
+
+.arena-grid-drift {
+  will-change: transform;
+  animation: gridDrift 4.8s linear infinite;
+}
+
+.arena-beam-sweep {
+  will-change: transform, opacity;
+  animation: beamSweep 8.5s ease-in-out infinite;
+}
+
+.arena-wave-a {
+  will-change: transform, opacity;
+  animation: waveGlideA 9.5s ease-in-out infinite;
+}
+
+.arena-wave-b {
+  will-change: transform, opacity;
+  animation: waveGlideB 12s ease-in-out infinite;
+}
+
+.arena-orb-a {
+  will-change: transform;
+  animation: orbDriftA 10s ease-in-out infinite;
+}
+
+.arena-orb-b {
+  will-change: transform;
+  animation: orbDriftB 12s ease-in-out infinite;
+}
+
+.arena-orb-c {
+  will-change: transform, opacity;
+  animation: orbPulseC 8.5s ease-in-out infinite;
+}
+
+.arena-spin-slow {
+  will-change: transform;
+  animation: arenaSpinCW 28s linear infinite;
+}
+
+.arena-spin-reverse {
+  will-change: transform;
+  animation: arenaSpinCCW 19s linear infinite;
+}
+
+.arena-spark {
+  will-change: transform, opacity;
+  animation: sparkFloat 7s linear infinite;
+}
+
+.arena-glyph-float {
+  will-change: transform, opacity;
+  animation: glyphFloat 8.2s linear infinite;
+}
+
+/* ============================================================================
+   JUICY GAME BUTTON INTERACTIONS (GPU-composited transform + opacity sheen)
+   ============================================================================ */
+
+@keyframes ctaSheen {
+  0% {
+    transform: translate3d(-160%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.btn-game-cta {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    filter 150ms ease;
+}
+
+.btn-game-cta::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 36%;
+  height: 140%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-160%, 0, 0) skewX(-22deg);
+  pointer-events: none;
+}
+
+.btn-game-cta:not(:disabled):hover {
+  transform: translate3d(0, -2px, 0);
+  filter: brightness(1.08);
+}
+
+.btn-game-cta:not(:disabled):hover::after {
+  animation: ctaSheen 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-game-cta:not(:disabled):active {
+  transform: translate3d(0, 1px, 0) scale(0.955);
+  filter: brightness(0.97);
+}
+
+.btn-game-choice {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.btn-game-choice:not(:disabled):hover {
+  transform: translate3d(0, -2px, 0);
+}
+
+.btn-game-choice:not(:disabled):active {
+  transform: scale(0.965);
+}
+
+.btn-game-play {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms ease,
+    filter 140ms ease,
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.btn-game-play::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 34%;
+  height: 140%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-160%, 0, 0) skewX(-22deg);
+  pointer-events: none;
+}
+
+.btn-game-play:not(:disabled):hover {
+  transform: translate3d(0, -2px, 0);
+  filter: brightness(1.1);
+}
+
+.btn-game-play:not(:disabled):hover::after {
+  animation: ctaSheen 440ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-game-play:not(:disabled):active {
+  transform: translate3d(0, 1px, 0) scale(0.94);
+}
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sheetDown {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-panel-in {
+  animation: panelIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-sheet-down {
+  animation: sheetDown 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Keep Android & tablet background static while preserving button press feedback */
+@media (hover: none) and (pointer: coarse) {
+  .arena-grid-drift,
+  .arena-beam-sweep,
+  .arena-wave-a,
+  .arena-wave-b,
+  .arena-orb-a,
+  .arena-orb-b,
+  .arena-orb-c,
+  .arena-spin-slow,
+  .arena-spin-reverse,
+  .arena-spark,
+  .arena-glyph-float {
+    animation: none !important;
+    will-change: auto !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

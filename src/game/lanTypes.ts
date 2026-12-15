@@ -1,6 +1,7 @@
 import type { CardInstance } from './cards.ts';
 import type { ChaosEventKind } from './chaos.ts';
 import type { MathValue } from './mathEngine.ts';
+import type { RulesetId } from './rulesets.ts';
 
 export interface LanSeatInfo {
   idx: number;
@@ -99,10 +100,12 @@ export interface LanGameSnapshot {
   winSubtitle: string;
   initialDistances?: ReplayPlayerDistance[];
   replayHistory?: ReplayEntry[];
+  ruleset?: RulesetId;
   chaos?: boolean;
   chaosCountdown?: number;
   lastChaosEvent?: { kind: ChaosEventKind; turnNumber: number } | null;
   playsRemaining?: number;
+  turnTimerEndsAt?: number | null;
 }
 
 export interface LanSharedChatItem {
@@ -122,6 +125,7 @@ export interface LanRoomView {
   seats: LanSeatInfo[];
   lanUrls: string[];
   sharedChat: LanSharedChatItem[];
+  ruleset?: RulesetId;
   chaos?: boolean;
   game: LanGameSnapshot | null;
 }

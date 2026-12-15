@@ -40,6 +40,7 @@ import {
   type ChaosTrigger,
   type Rng,
 } from './chaos.ts';
+import type { RulesetId } from './rulesets.ts';
 
 export type GameFormat = 'duel' | 'multi';
 export type DuelMode = 'cpu' | 'pvp';
@@ -182,14 +183,39 @@ export function randStartTarget(): number {
   return 16 + Math.floor(Math.random() * 9);
 }
 
-export function buildDeck(playerCount = 2, chaos = false): CardInstance[] {
+export function buildDeck(
+  playerCount = 2,
+  chaosOrRuleset: boolean | RulesetId = false
+): CardInstance[] {
+  const ruleset: RulesetId =
+    typeof chaosOrRuleset === 'string'
+      ? chaosOrRuleset
+      : chaosOrRuleset
+      ? 'chaos'
+      : 'standard';
   const sets = getDeckSetCount(playerCount);
   const deck: CardInstance[] = [];
   let uid = 1;
 
+  const overdriveExtras = new Set(['triple', 'hole', 'double']);
+  const riftBoostIds = new Set(['i', 'abs', 'sq', 'sqrt', 'nabla']);
+
   for (const meta of Object.values(CARD_META)) {
-    if (!chaos && meta.type === 'chaos') continue;
-    for (let s = 0; s < sets; s++) {
+    if (meta.type === 'chaos') {
+      if (ruleset === 'chaos') {
+        for (let s = 0; s < sets; s++) {
+          deck.push({ uid: uid++, id: meta.id });
+        }
+      } else if (ruleset === 'overdrive' && overdriveExtras.has(meta.id)) {
+        for (let s = 0; s < sets; s++) {
+          deck.push({ uid: uid++, id: meta.id });
+        }
+      }
+      continue;
+    }
+
+    const copies = ruleset === 'rift' && riftBoostIds.has(meta.id) ? sets * 2 : sets;
+    for (let s = 0; s < copies; s++) {
       deck.push({ uid: uid++, id: meta.id });
     }
   }
@@ -250,7 +276,8 @@ export function getCardActionsForTarget(
   activePlayer: PlayerState,
   target: TargetState & { finished?: boolean; hand?: CardInstance[] },
   isSelfTarget = false,
-  chaos = false
+  chaos = false,
+  derivMaxDist = DERIV_MAX_DIST
 ): ActionOption[] {
   const meta = CARD_META[cardId];
   const v = target.value;
@@ -685,11 +712,11 @@ export function getCardActionsForTarget(
     }
     if (isZero(v)) return [{ label: 'd/dx → 0', legal: false, reason: 'Illegal play: Target is already 0.' }];
     const dist = distanceToZero(v);
-    if (dist > DERIV_MAX_DIST + 1e-9) {
+    if (dist > derivMaxDist + 1e-9) {
       return [{
         label: 'd/dx → 0',
         legal: false,
-        reason: `Illegal play: Target distance (${dist.toFixed(2)}) > ${DERIV_MAX_DIST}. Steer within ${DERIV_MAX_DIST} of 0 first (or cancel ∫)!`,
+        reason: `Illegal play: Target distance (${dist.toFixed(2)}) > ${derivMaxDist}. Steer within ${derivMaxDist} of 0 first (or cancel ∫)!`,
       }];
     }
     return [{
@@ -1245,7 +1272,8 @@ function scoreCpuAction(
 function collectScoredCandidates(
   cpu: PlayerState,
   allPlayers: PlayerState[],
-  chaos = false
+  chaos = false,
+  derivMaxDist = DERIV_MAX_DIST
 ): ScoredCandidate[] {
   const curCpuDist = distanceToZero(cpu.value);
   const cpuHasDeriv = cpu.hand.some((c) => c.id === 'deriv');
@@ -1263,7 +1291,7 @@ function collectScoredCandidates(
     for (const target of allPlayers) {
       if (target.finished) continue;
       const isSelf = target.idx === cpu.idx;
-      const actions = getCardActionsForTarget(card.id, cpu, target, isSelf, chaos);
+      const actions = getCardActionsForTarget(card.id, cpu, target, isSelf, chaos, derivMaxDist);
 
       for (const act of actions) {
         if (!act.legal || !act.nextVal) continue;
@@ -1291,7 +1319,8 @@ function collectScoredCandidates(
 function pickLeastUsefulDiscardCardUid(
   cpu: PlayerState,
   allPlayers: PlayerState[],
-  chaos = false
+  chaos = false,
+  derivMaxDist = DERIV_MAX_DIST
 ): number {
   const curCpuDist = distanceToZero(cpu.value);
   const cpuHasDeriv = cpu.hand.some((c) => c.id === 'deriv');
@@ -1308,7 +1337,7 @@ function pickLeastUsefulDiscardCardUid(
     for (const target of allPlayers) {
       if (target.finished) continue;
       const isSelf = target.idx === cpu.idx;
-      const actions = getCardActionsForTarget(card.id, cpu, target, isSelf, chaos);
+      const actions = getCardActionsForTarget(card.id, cpu, target, isSelf, chaos, derivMaxDist);
       for (const act of actions) {
         if (!act.legal || !act.nextVal) continue;
         if (!isSelf && isZero(act.nextVal)) continue;
@@ -1365,9 +1394,10 @@ export function chooseCpuMove(
   cpu: PlayerState,
   allPlayers: PlayerState[],
   cpuDiff: CpuDifficulty = 'normal',
-  chaos = false
+  chaos = false,
+  derivMaxDist = DERIV_MAX_DIST
 ): CpuDecision {
-  const candidates = collectScoredCandidates(cpu, allPlayers, chaos);
+  const candidates = collectScoredCandidates(cpu, allPlayers, chaos, derivMaxDist);
 
   if (cpuDiff === 'hard') {
     for (const cand of candidates) {
@@ -1424,7 +1454,7 @@ export function chooseCpuMove(
         }
       }
 
-      const followUps = collectScoredCandidates(simCpu, simPlayers, chaos);
+      const followUps = collectScoredCandidates(simCpu, simPlayers, chaos, derivMaxDist);
       followUps.sort((a, b) => b.score - a.score);
       const bestFollowUp = followUps.length > 0 ? followUps[0].score : 0;
 
@@ -1438,7 +1468,10 @@ export function chooseCpuMove(
   candidates.sort((a, b) => b.score - a.score);
 
   if (candidates.length === 0 || candidates[0].score < -15) {
-    return { kind: 'discard', cardUid: pickLeastUsefulDiscardCardUid(cpu, allPlayers, chaos) };
+    return {
+      kind: 'discard',
+      cardUid: pickLeastUsefulDiscardCardUid(cpu, allPlayers, chaos, derivMaxDist),
+    };
   }
 
   if (cpuDiff === 'easy') {

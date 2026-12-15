@@ -30,8 +30,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
 
   const buttonClass =
     variant === 'start'
-      ? 'px-5 py-3 rounded-xl bg-emerald-700/90 hover:bg-emerald-600 border border-emerald-400/45 font-semibold text-sm text-white inline-flex items-center gap-2'
-      : 'px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-700/90 hover:bg-emerald-600 border border-emerald-400/45 text-white whitespace-nowrap shrink-0 inline-flex items-center gap-1.5';
+      ? 'min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-700/90 hover:bg-emerald-600 active:scale-[0.98] border border-emerald-400/45 font-semibold text-sm text-white inline-flex items-center gap-2 transition-all'
+      : 'min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-700/90 hover:bg-emerald-600 active:scale-[0.98] border border-emerald-400/45 text-white whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-all';
 
   const label = isInstallable
     ? 'Install App'

@@ -8,6 +8,9 @@ export interface FaqItem {
   followUps: string[];
 }
 
+export const OUT_OF_SCOPE_NOTICE =
+  'This tutor only covers | Zero | rules, cards, math mechanics, Chaos Mode, Daily Zero, and LAN play. Questions outside the game (general trivia, coding, weather, or unrelated topics) are outside its scope.';
+
 export const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'card_types',
@@ -216,6 +219,65 @@ export const FAQ_ITEMS: FaqItem[] = [
       'How do lim, Δ (Delta), and ∇ (Nabla) effects work?',
     ],
   },
+  {
+    id: 'new_game_modes',
+    question: 'What are Delta Blitz, Chain Rule (2×), Complex Plane, Series Sprint, and Overflow Theorem?',
+    keywords: [
+      'blitz',
+      'delta blitz',
+      'overdrive',
+      'chain rule',
+      'complex plane',
+      'rift',
+      'series sprint',
+      'zero rush',
+      'rush',
+      'overflow',
+      'theorem',
+      'reflux',
+      'roulette',
+      'modulo imp',
+      'supercritical',
+      'game modes',
+      'new modes',
+    ],
+    answer: [
+      '- **Linear Standard (Local & LAN)**: **30s** turn clock, targets **16–24**, classic 32-card formula deck.',
+      '- **Chaos Theorem (Local & LAN)**: **35s** turn clock, starts at **28–42**, 6-card max hand, Chaos Shift every 2 turns, plus 11 Chaos cards.',
+      '- **Delta Blitz (dt→0) (Local & LAN)**: **10s** shot clock, starts at **10–16**, 4-card hands, draw **2** cards/turn, `d/dx` max distance **6**, no Last Chance draw.',
+      '- **Chain Rule (2×) (Local & LAN)**: **25s** per play (**2 cards every turn**), targets **40–64**, 6-card hand, draw **2** cards/turn, plus `×3`, `⊙` & `⏩` cards.',
+      '- **Complex Plane (ℂ) (Local & LAN)**: **35s** turn clock, start on the complex plane `(a + bi)` with extra `i`, `|x|`, `x²`, `√`, and `∇` cards.',
+      '- **Series Sprint (Solo Arcade)**: 60-second solo survival sprint clearing escalating targets (`+12s` per clear, with `Reroll -5s` and `Skip -8s`).',
+      '- **Overflow Theorem (Threshold Duel)**: Permute 3 hidden formula terms against math challengers like **Modulo Imp (`a mod b`)**, **Vector Baron**, **Lady Asymptote**, and **Lady Singularity**! Push the rival past their Critical Limit (`+10` past = **Supercritical** for 2× Credits), raise your Formula Load `Σx` to unlock stronger **Theorem Tricks**, and upgrade your Rank!',
+    ].join('\n'),
+    followUps: [
+      'How does Chaos Mode work?',
+      'How do d/dx and the last-to-zero rule work?',
+    ],
+  },
+  {
+    id: 'outside_scope',
+    question: 'What questions are outside the scope of this tutor?',
+    keywords: [
+      'outside',
+      'out of scope',
+      'scope',
+      'off topic',
+      'off-topic',
+      'unrelated',
+      'limit',
+      'what can you answer',
+    ],
+    answer: [
+      OUT_OF_SCOPE_NOTICE,
+      '- **Covered:** Card effects, Chaos Theorem & world events, Delta Blitz / Chain Rule 2× / Complex Plane / Series Sprint / Overflow Theorem, `∫ / Δ / lim / ∇` interactions, `sin / cos / ln / ⌊x⌋ / x!` formulas, complex `i`, 2-player Last Chance, Best of 3, Daily Zero, and LAN / Android setup.',
+      '- **Outside Scope:** Unrelated general chat, school homework not tied to a `| Zero |` card, coding help, weather, news, or other games.',
+    ].join('\n'),
+    followUps: [
+      'What are all the card types and what does every card do?',
+      'What are Delta Blitz, Chain Rule (2×), Complex Plane, Series Sprint, and Overflow Theorem?',
+    ],
+  },
 ];
 
 const FOLLOWUP_ANSWERS: Array<{ keywords: string[]; answer: string; followUps: string[] }> = [
@@ -329,9 +391,148 @@ const FOLLOWUP_ANSWERS: Array<{ keywords: string[]; answer: string; followUps: s
   },
 ];
 
+const IN_SCOPE_HINTS = [
+  'zero',
+  'card',
+  'deck',
+  'hand',
+  'target',
+  'turn',
+  'play',
+  'discard',
+  'pass',
+  'rule',
+  'win',
+  'lose',
+  'loser',
+  'safe',
+  'draw',
+  'tie',
+  'chaos',
+  'brutal',
+  'storm',
+  'tremor',
+  'cyclone',
+  'amnesty',
+  'horizon',
+  'famine',
+  'windfall',
+  'plague',
+  'detonate',
+  'pickpocket',
+  'overload',
+  'blood pact',
+  'morph',
+  'nuclear',
+  'nuke',
+  'double turn',
+  'daily',
+  'puzzle',
+  'replay',
+  'duel',
+  'multiplayer',
+  'lan',
+  'wifi',
+  'wi-fi',
+  'room',
+  'host',
+  'join',
+  'cpu',
+  'bot',
+  'android',
+  'tablet',
+  'mobile',
+  'install',
+  'voice',
+  'sound',
+  'handoff',
+  'calculus',
+  'integral',
+  'deriv',
+  'limit',
+  'lim',
+  'delta',
+  'nabla',
+  'sigma',
+  'nullify',
+  'subset',
+  'swap',
+  'floor',
+  'sqrt',
+  'cbrt',
+  'cube',
+  'square',
+  'halve',
+  'factorial',
+  'modulus',
+  'absolute',
+  'power',
+  'ln',
+  'log',
+  'sin',
+  'cos',
+  'trig',
+  'complex',
+  'imaginary',
+  'euler',
+  'irrational',
+  'modulus',
+  'last chance',
+  'best of 3',
+  'bo3',
+  '∫',
+  'Δ',
+  '∇',
+  'Σ',
+  '∅',
+  '⊂',
+  '⇄',
+  '⌊',
+  '⌋',
+  '√',
+  'π',
+  '⚅',
+  '✹',
+  '☞',
+  '☣',
+  '↯',
+  '☠',
+  '⊙',
+  '⏩',
+  '❖',
+  '☢',
+  '◈',
+  'd/dx',
+  'x²',
+  'x³',
+  'x!',
+  '2ˣ',
+  '|x|',
+  'blitz',
+  'overdrive',
+  'chain rule',
+  'complex plane',
+  'series sprint',
+  'overflow',
+  'supercritical',
+  'modulo',
+  'asymptote',
+  'singularity',
+  'rift',
+  'rush',
+  'reflux',
+  'roulette',
+  'drunken',
+  'goddess',
+  'overkill',
+  'candle',
+  'elixir',
+  'spiritum',
+];
+
 export function answerRulesFallback(
   rawQuestion: string,
-  context?: { format?: GameFormat | string; playerCount?: number }
+  _context?: { format?: GameFormat | string; playerCount?: number }
 ): { reply: string; followUps: string[] } {
   const q = rawQuestion.toLowerCase().trim();
 
@@ -366,6 +567,20 @@ export function answerRulesFallback(
 
   if (bestScore > 0) {
     return { reply: bestAnswer, followUps: bestFollowUps };
+  }
+
+  const isGameRelated =
+    IN_SCOPE_HINTS.some((kw) => q.includes(kw)) || /\b(i|e|pi|0|1|2|3|5|8)\b/.test(q);
+
+  if (!isGameRelated) {
+    return {
+      reply: `**Outside Tutor Scope:** ${OUT_OF_SCOPE_NOTICE}\n\nTry asking about a card, Chaos Mode event, curse interaction, Daily Zero, or LAN setup!`,
+      followUps: [
+        'What are all the card types and what does every card do?',
+        'How does Chaos Mode work?',
+        'How do d/dx and the last-to-zero rule work?',
+      ],
+    };
   }
 
   return {

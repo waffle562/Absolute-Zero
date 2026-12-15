@@ -82,7 +82,7 @@ export function SharedAppNotice({ roomCode, onLiveUrlDetected }: SharedAppNotice
             href={targetHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-all"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             Open Shared App URL
@@ -111,7 +111,7 @@ export function SharedAppNotice({ roomCode, onLiveUrlDetected }: SharedAppNotice
           type="button"
           disabled={state.checking}
           onClick={() => void checkStatus()}
-          className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5"
+          className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-60 text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 transition-all"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${state.checking ? 'animate-spin' : ''}`} />
           {state.checking ? 'Checking…' : 'Recheck Shared Link'}

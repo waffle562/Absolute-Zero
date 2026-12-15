@@ -1,7 +1,12 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { CARD_META, CardInstance, CardType } from '../game/cards';
-import { CardFx3D } from './CardFx3D';
+
+const LazyCardFx3D = React.lazy(() => import('./CardFx3D'));
+
+export function preloadCardFx3D(): void {
+  void import('./CardFx3D');
+}
 
 export const CARD_EFFECT_DURATION_MS = 4500;
 const EFFECT_DURATION_SEC = 4.5;
@@ -271,41 +276,47 @@ interface DuelCardProps {
   isSelected: boolean;
   compact?: boolean;
   onSelect?: () => void;
+  onSelectUid?: (uid: number) => void;
 }
 
-export function DuelCard({
-  card,
-  selectable,
-  isSelected,
-  compact = false,
-  onSelect,
-}: DuelCardProps) {
-  const m = CARD_META[card.id];
-  if (!m) return null;
-  const theme = CARD_THEMES[m.type];
+export const DuelCard = React.memo(
+  function DuelCard({
+    card,
+    selectable,
+    isSelected,
+    compact = false,
+    onSelect,
+    onSelectUid,
+  }: DuelCardProps) {
+    const m = CARD_META[card.id];
+    if (!m) return null;
+    const theme = CARD_THEMES[m.type];
 
   return (
     <button
       type="button"
       disabled={!selectable}
+      aria-pressed={selectable ? isSelected : undefined}
       onClick={() => {
-        if (selectable && onSelect) onSelect();
+        if (!selectable) return;
+        if (onSelectUid) onSelectUid(card.uid);
+        else if (onSelect) onSelect();
       }}
-      className={`group relative overflow-hidden flex flex-col justify-between text-center select-none rounded-xl bg-gradient-to-b ${theme.cardBgClass} border-2 transition-all duration-150 ${
+      className={`group relative overflow-hidden flex flex-col justify-between text-center select-none rounded-xl bg-gradient-to-b ${theme.cardBgClass} border-2 transition-[transform,border-color,box-shadow] duration-150 ease-out shrink-0 ${
         compact
-          ? 'w-[78px] sm:w-[82px] h-[106px] sm:h-[112px] p-1.5 pointer-events-none border-white/25'
-          : 'w-[106px] sm:w-[136px] min-h-[148px] sm:min-h-[172px] p-2 sm:p-2.5 shadow-[0_8px_20px_rgba(0,0,0,0.42)]'
+          ? 'w-[70px] sm:w-[76px] h-[98px] sm:h-[106px] p-1.5 pointer-events-none border-white/25'
+          : 'snap-start w-[104px] sm:w-[122px] lg:w-[134px] min-h-[146px] sm:min-h-[164px] lg:min-h-[176px] p-2 sm:p-2.5 shadow-[0_8px_20px_rgba(0,0,0,0.45)] active:scale-[0.95]'
       } ${
         isSelected
           ? m.type === 'chaos'
-            ? '-translate-y-3.5 border-red-400 ring-4 ring-red-500/50 shadow-[0_14px_30px_rgba(239,68,68,0.45)]'
-            : '-translate-y-3.5 border-amber-400 ring-4 ring-amber-400/45 shadow-[0_14px_30px_rgba(245,158,11,0.4)]'
+            ? '-translate-y-2.5 sm:-translate-y-3 border-red-400 ring-3 sm:ring-4 ring-red-500/55 shadow-[0_18px_32px_rgba(239,68,68,0.52)]'
+            : '-translate-y-2.5 sm:-translate-y-3 border-amber-400 ring-3 sm:ring-4 ring-amber-400/50 shadow-[0_18px_32px_rgba(245,158,11,0.48)]'
           : selectable
           ? m.type === 'chaos'
-            ? 'border-red-500/65 hover:-translate-y-2 hover:shadow-[0_12px_24px_rgba(239,68,68,0.3)] cursor-pointer'
+            ? 'border-red-500/70 hover:-translate-y-1.5 hover:shadow-[0_14px_26px_rgba(239,68,68,0.34)] cursor-pointer'
             : theme.isDark
-            ? 'border-white/25 hover:border-amber-300/70 hover:-translate-y-2 hover:shadow-xl cursor-pointer'
-            : 'border-amber-900/30 hover:border-amber-700/60 hover:-translate-y-2 hover:shadow-xl cursor-pointer'
+            ? 'border-white/30 hover:border-amber-300/75 hover:-translate-y-1.5 hover:shadow-xl cursor-pointer'
+            : 'border-amber-900/35 hover:border-amber-600/70 hover:-translate-y-1.5 hover:shadow-xl cursor-pointer'
           : 'border-slate-900/25 opacity-95'
       }`}
     >
@@ -315,18 +326,28 @@ export function DuelCard({
         className={`pointer-events-none absolute inset-1 rounded-lg border ${theme.frameClass}`}
       />
 
-      {/* Corner geometric pips */}
+      {/* Symmetrical corner bevel accents */}
       {!compact && (
         <>
           <span
             aria-hidden="true"
             style={{ backgroundColor: theme.accentHex }}
-            className="pointer-events-none absolute top-1.5 left-1.5 w-1 h-1 rotate-45 opacity-60"
+            className="pointer-events-none absolute top-1.5 left-1.5 w-1.5 h-1.5 rotate-45 opacity-75"
           />
           <span
             aria-hidden="true"
             style={{ backgroundColor: theme.accentHex }}
-            className="pointer-events-none absolute bottom-1.5 right-1.5 w-1 h-1 rotate-45 opacity-60"
+            className="pointer-events-none absolute top-1.5 right-1.5 w-1.5 h-1.5 rotate-45 opacity-45"
+          />
+          <span
+            aria-hidden="true"
+            style={{ backgroundColor: theme.accentHex }}
+            className="pointer-events-none absolute bottom-1.5 left-1.5 w-1.5 h-1.5 rotate-45 opacity-45"
+          />
+          <span
+            aria-hidden="true"
+            style={{ backgroundColor: theme.accentHex }}
+            className="pointer-events-none absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rotate-45 opacity-75"
           />
         </>
       )}
@@ -336,7 +357,7 @@ export function DuelCard({
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent ${
-            theme.isDark ? 'via-white/15' : 'via-white/55'
+            theme.isDark ? 'via-white/15' : 'via-white/60'
           } to-transparent transition-transform duration-500 ${
             isSelected
               ? 'translate-x-0 opacity-75'
@@ -345,13 +366,13 @@ export function DuelCard({
         />
       )}
 
-      {/* Header Pill */}
+      {/* Card Top Index Strip */}
       <div
-        className={`relative z-10 flex items-center justify-between px-1.5 py-0.5 rounded-md border text-[11px] font-bold ${theme.headerBgClass} ${theme.headerTextClass}`}
+        className={`relative z-10 flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-md border text-[10px] sm:text-[11px] font-bold ${theme.headerBgClass} ${theme.headerTextClass}`}
       >
-        <span>{m.sym}</span>
+        <span className="font-mono-num shrink-0">{m.sym}</span>
         {!compact && (
-          <span className="font-semibold text-[9.5px] sm:text-[10px] tracking-wide uppercase">
+          <span className="font-semibold text-[8.5px] sm:text-[9.5px] tracking-wide uppercase truncate">
             {formatCardTypeLabel(m.type)}
           </span>
         )}
@@ -362,16 +383,22 @@ export function DuelCard({
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute rounded-full border ${theme.medallionClass} ${
-            compact ? 'w-11 h-11' : 'w-16 h-16 sm:w-[74px] sm:h-[74px]'
+            compact ? 'w-10 h-10' : 'w-14 h-14 sm:w-16 sm:h-16 lg:w-[74px] lg:h-[74px]'
+          }`}
+        />
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute rounded-full border border-dashed opacity-35 ${theme.frameClass} ${
+            compact ? 'w-8 h-8' : 'w-11 h-11 sm:w-[52px] sm:h-[52px] lg:w-[58px] lg:h-[58px]'
           }`}
         />
         <div
           className={`relative font-mono-num font-extrabold leading-none ${theme.symbolClass} ${
             compact
-              ? 'text-2xl'
+              ? 'text-xl sm:text-2xl'
               : m.sym.length >= 3
-              ? 'text-[1.6rem] sm:text-[2.05rem]'
-              : 'text-[2.35rem] sm:text-[2.95rem]'
+              ? 'text-[1.5rem] sm:text-[1.85rem] lg:text-[2.05rem]'
+              : 'text-[2.25rem] sm:text-[2.65rem] lg:text-[2.95rem]'
           }`}
         >
           {m.sym}
@@ -380,18 +407,27 @@ export function DuelCard({
 
       {/* Footer Name & Hint */}
       <div className="relative z-10 pt-0.5">
-        <div className={`font-bold leading-tight ${theme.nameTextClass} ${compact ? 'text-[10px]' : 'text-xs sm:text-[13px]'}`}>
+        <div className={`font-display font-bold leading-tight truncate ${theme.nameTextClass} ${compact ? 'text-[9.5px]' : 'text-[11px] sm:text-[12.5px] lg:text-[13px]'}`}>
           {m.name}
         </div>
         {!compact && (
-          <div className={`text-[10px] sm:text-[11px] leading-tight mt-0.5 ${theme.hintTextClass}`}>
+          <div className={`text-[9.5px] sm:text-[10.5px] lg:text-[11px] leading-tight mt-0.5 line-clamp-2 ${theme.hintTextClass}`}>
             {m.hint}
           </div>
         )}
       </div>
     </button>
-  );
-}
+    );
+  },
+  (prev, next) =>
+    prev.card.uid === next.card.uid &&
+    prev.card.id === next.card.id &&
+    prev.selectable === next.selectable &&
+    prev.isSelected === next.isSelected &&
+    prev.compact === next.compact &&
+    prev.onSelect === next.onSelect &&
+    prev.onSelectUid === next.onSelectUid
+);
 
 /* ============================================================================
    RESULT BANNER ENTRANCE MOTION
@@ -509,12 +545,924 @@ function getSceneAccentPalette(event: CardPlayEvent, accent: string, secondary: 
   }
 }
 
+function CardAttackVfxLayer({
+  event,
+  primary,
+  secondary,
+  durationSec,
+  reducedMotion,
+}: {
+  event: CardPlayEvent;
+  primary: string;
+  secondary: string;
+  durationSec: number;
+  reducedMotion: boolean;
+}) {
+  if (reducedMotion) return null;
+  const tFast = Math.min(0.46, durationSec * 0.38);
+  const tMed = Math.min(0.68, durationSec * 0.52);
+
+  const renderSlashLines = (angles: Array<{ x1: number; y1: number; x2: number; y2: number; delay?: number; w?: number }>) => (
+    <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+      {angles.map((ln, idx) => (
+        <motion.line
+          key={idx}
+          x1={ln.x1}
+          y1={ln.y1}
+          x2={ln.x2}
+          y2={ln.y2}
+          stroke={idx % 2 === 0 ? secondary : primary}
+          strokeWidth={ln.w ?? 3.5}
+          strokeLinecap="round"
+          initial={{ pathLength: 0, opacity: 0 }}
+          animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 0] }}
+          transition={{ duration: tFast, delay: ln.delay ?? idx * 0.045, ease: 'easeOut' }}
+        />
+      ))}
+    </svg>
+  );
+
+  const renderCardEffect = () => {
+    switch (event.cardId) {
+      case '1':
+        return renderSlashLines([{ x1: 22, y1: 86, x2: 178, y2: 14, w: 4 }]);
+      case '2':
+        return renderSlashLines([
+          { x1: 24, y1: 86, x2: 176, y2: 14, delay: 0, w: 3.6 },
+          { x1: 24, y1: 14, x2: 176, y2: 86, delay: 0.06, w: 3.6 },
+        ]);
+      case '3':
+        return renderSlashLines([
+          { x1: 18, y1: 72, x2: 158, y2: 10, delay: 0, w: 3 },
+          { x1: 30, y1: 86, x2: 170, y2: 24, delay: 0.05, w: 3.4 },
+          { x1: 42, y1: 94, x2: 184, y2: 38, delay: 0.1, w: 3 },
+        ]);
+      case '5':
+        return renderSlashLines([
+          { x1: 18, y1: 82, x2: 182, y2: 18, delay: 0, w: 3 },
+          { x1: 18, y1: 18, x2: 182, y2: 82, delay: 0.04, w: 3 },
+          { x1: 100, y1: 6, x2: 100, y2: 94, delay: 0.08, w: 3 },
+          { x1: 12, y1: 50, x2: 188, y2: 50, delay: 0.11, w: 2.8 },
+          { x1: 52, y1: 8, x2: 148, y2: 92, delay: 0.14, w: 2.8 },
+        ]);
+      case '8':
+        return renderSlashLines([
+          { x1: 12, y1: 50, x2: 188, y2: 50, delay: 0, w: 2.8 },
+          { x1: 100, y1: 4, x2: 100, y2: 96, delay: 0.02, w: 2.8 },
+          { x1: 26, y1: 12, x2: 174, y2: 88, delay: 0.04, w: 2.8 },
+          { x1: 26, y1: 88, x2: 174, y2: 12, delay: 0.06, w: 2.8 },
+          { x1: 56, y1: 6, x2: 144, y2: 94, delay: 0.08, w: 2.4 },
+          { x1: 144, y1: 6, x2: 56, y2: 94, delay: 0.1, w: 2.4 },
+          { x1: 14, y1: 30, x2: 186, y2: 70, delay: 0.12, w: 2.4 },
+          { x1: 14, y1: 70, x2: 186, y2: 30, delay: 0.14, w: 2.4 },
+        ]);
+      case 'r2':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.polygon
+              points="40,80 160,80 160,20"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="2.5"
+              initial={{ pathLength: 0, opacity: 0.9 }}
+              animate={{ pathLength: [0, 1, 1], opacity: [0, 0.95, 0] }}
+              transition={{ duration: tMed, ease: 'easeOut' }}
+            />
+            <motion.line
+              x1="34"
+              y1="84"
+              x2="168"
+              y2="16"
+              stroke={primary}
+              strokeWidth="4"
+              initial={{ pathLength: 0, opacity: 1 }}
+              animate={{ pathLength: [0, 1], opacity: [0.2, 1, 0] }}
+              transition={{ duration: tFast, delay: 0.06 }}
+            />
+          </svg>
+        );
+      case 'e':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.path
+              d="M 15 86 Q 110 82 145 48 T 184 12"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 0] }}
+              transition={{ duration: tMed, ease: 'easeOut' }}
+            />
+            <motion.circle
+              cx="145"
+              cy="48"
+              r="18"
+              fill="none"
+              stroke={primary}
+              strokeWidth="2"
+              initial={{ scale: 0.4, opacity: 0.8 }}
+              animate={{ scale: 1.8, opacity: 0 }}
+              transition={{ duration: tMed, delay: 0.08 }}
+            />
+          </svg>
+        );
+      case 'pi':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.ellipse
+              cx="100"
+              cy="50"
+              rx="68"
+              ry="34"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="3"
+              strokeDasharray="16 8"
+              initial={{ rotate: -25, scale: 0.55, opacity: 0.9 }}
+              animate={{ rotate: 160, scale: 1.15, opacity: 0 }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed, ease: 'easeOut' }}
+            />
+            <motion.circle
+              cx="100"
+              cy="50"
+              r="28"
+              fill="none"
+              stroke={primary}
+              strokeWidth="2.5"
+              initial={{ scale: 0.3, opacity: 0.9 }}
+              animate={{ scale: 1.85, opacity: 0 }}
+              transition={{ duration: tMed }}
+            />
+          </svg>
+        );
+      case 'mul2':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            {[58, 142].map((cx, i) => (
+              <motion.path
+                key={cx}
+                d={`M ${cx - 16} 96 Q ${cx} 28 ${cx + 16} 96 Z`}
+                fill={i === 0 ? primary : secondary}
+                initial={{ y: 26, opacity: 0, scaleY: 0.4 }}
+                animate={{ y: -22, opacity: [0, 0.55, 0], scaleY: [0.4, 1.3, 0.8] }}
+                transition={{ duration: tFast, delay: i * 0.06, ease: 'easeOut' }}
+              />
+            ))}
+          </svg>
+        );
+      case 'triple':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            {[55, 100, 145].map((x, i) => (
+              <motion.line
+                key={x}
+                x1={x}
+                y1="96"
+                x2={x}
+                y2="6"
+                stroke={i === 1 ? '#fef08a' : primary}
+                strokeWidth={i === 1 ? 5 : 3.5}
+                initial={{ pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: [0, 1], opacity: [0, 0.95, 0] }}
+                transition={{ duration: tFast, delay: i * 0.05 }}
+              />
+            ))}
+          </svg>
+        );
+      case 'div2':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.line
+              x1="100"
+              y1="2"
+              x2="100"
+              y2="98"
+              stroke="#ffffff"
+              strokeWidth="4"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
+              transition={{ duration: tFast * 0.85 }}
+            />
+            <motion.rect
+              x="36"
+              y="22"
+              width="52"
+              height="56"
+              rx="6"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="2.5"
+              initial={{ x: 0, opacity: 0.7 }}
+              animate={{ x: -24, opacity: 0 }}
+              transition={{ duration: tMed, delay: 0.08 }}
+            />
+            <motion.rect
+              x="112"
+              y="22"
+              width="52"
+              height="56"
+              rx="6"
+              fill="none"
+              stroke={primary}
+              strokeWidth="2.5"
+              initial={{ x: 0, opacity: 0.7 }}
+              animate={{ x: 24, opacity: 0 }}
+              transition={{ duration: tMed, delay: 0.08 }}
+            />
+          </svg>
+        );
+      case 'sq':
+      case 'cube':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            {[0, 1, 2].map((idx) => (
+              <motion.rect
+                key={idx}
+                x="72"
+                y="22"
+                width="56"
+                height="56"
+                rx="4"
+                fill="none"
+                stroke={idx === 1 ? secondary : primary}
+                strokeWidth="3"
+                initial={{ scale: 0.35, rotate: event.cardId === 'cube' ? idx * 15 : 0, opacity: 0.9 }}
+                animate={{
+                  scale: 1.6 + idx * 0.45,
+                  rotate: event.cardId === 'cube' ? idx * 15 + 45 : 0,
+                  opacity: 0,
+                }}
+                style={{ originX: '100px', originY: '50px' }}
+                transition={{ duration: tMed, delay: idx * 0.06, ease: 'easeOut' }}
+              />
+            ))}
+          </svg>
+        );
+      case 'sqrt':
+      case 'cbrt':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.circle
+              cx="100"
+              cy="50"
+              r="38"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="3"
+              strokeDasharray={event.cardId === 'cbrt' ? '20 14' : '28 16'}
+              initial={{ rotate: 0, scale: 1.35, opacity: 0.9 }}
+              animate={{ rotate: -260, scale: 0.3, opacity: 0 }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed, ease: 'easeInOut' }}
+            />
+            <motion.path
+              d="M 28 56 L 52 56 L 68 84 L 94 20 L 172 20"
+              fill="none"
+              stroke={primary}
+              strokeWidth="3"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: [0, 1], opacity: [0, 0.9, 0] }}
+              transition={{ duration: tFast }}
+            />
+          </svg>
+        );
+      case 'fact':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            {[42, 70, 100, 130, 158].map((x, idx) => (
+              <motion.line
+                key={x}
+                x1={x}
+                y1="92"
+                x2={x}
+                y2="8"
+                stroke={idx % 2 === 0 ? secondary : primary}
+                strokeWidth="3.5"
+                strokeDasharray="16 6 4 6"
+                initial={{ y: 38, opacity: 0 }}
+                animate={{ y: -24, opacity: [0, 1, 0] }}
+                transition={{ duration: tFast, delay: idx * 0.04 }}
+              />
+            ))}
+          </svg>
+        );
+      case 'abs':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.line
+              x1="48"
+              y1="12"
+              x2="48"
+              y2="88"
+              stroke={secondary}
+              strokeWidth="6"
+              strokeLinecap="round"
+              initial={{ x: -34, opacity: 0 }}
+              animate={{ x: [ -34, 8, 0 ], opacity: [0, 1, 0] }}
+              transition={{ duration: tMed }}
+            />
+            <motion.line
+              x1="152"
+              y1="12"
+              x2="152"
+              y2="88"
+              stroke={secondary}
+              strokeWidth="6"
+              strokeLinecap="round"
+              initial={{ x: 34, opacity: 0 }}
+              animate={{ x: [ 34, -8, 0 ], opacity: [0, 1, 0] }}
+              transition={{ duration: tMed }}
+            />
+          </svg>
+        );
+      case 'exp2':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            {[36, 78, 120, 162].map((x, idx) => (
+              <motion.rect
+                key={x}
+                x={x - 10}
+                y={82 - (idx + 1) * 16}
+                width="20"
+                height={(idx + 1) * 16}
+                rx="3"
+                fill={idx === 3 ? secondary : primary}
+                initial={{ scaleY: 0, opacity: 0 }}
+                animate={{ scaleY: [0, 1.15, 0], opacity: [0, 0.65, 0] }}
+                style={{ originY: '82px' }}
+                transition={{ duration: tFast, delay: idx * 0.045 }}
+              />
+            ))}
+          </svg>
+        );
+      case 'floor':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.rect
+              x="44"
+              y="14"
+              width="112"
+              height="18"
+              rx="4"
+              fill={primary}
+              initial={{ y: -22, opacity: 0.9 }}
+              animate={{ y: 54, opacity: [0.9, 1, 0] }}
+              transition={{ duration: tFast * 0.9, ease: 'easeIn' }}
+            />
+            <motion.line
+              x1="14"
+              y1="82"
+              x2="186"
+              y2="82"
+              stroke={secondary}
+              strokeWidth="4.5"
+              initial={{ scaleX: 0.2, opacity: 0 }}
+              animate={{ scaleX: 1, opacity: [0, 1, 0] }}
+              style={{ originX: '100px' }}
+              transition={{ duration: tMed, delay: 0.09 }}
+            />
+          </svg>
+        );
+      case 'ln':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            {[16, 28, 40].map((r, idx) => (
+              <motion.circle
+                key={r}
+                cx="100"
+                cy="50"
+                r={r}
+                fill="none"
+                stroke={idx === 0 ? secondary : primary}
+                strokeWidth="2.5"
+                strokeDasharray="18 10"
+                initial={{ scale: 2.1, rotate: 0, opacity: 0 }}
+                animate={{ scale: 0.25, rotate: 240, opacity: [0, 0.95, 0] }}
+                style={{ originX: '100px', originY: '50px' }}
+                transition={{ duration: tMed, delay: idx * 0.05 }}
+              />
+            ))}
+          </svg>
+        );
+      case 'sin':
+      case 'cos':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.path
+              d={
+                event.cardId === 'sin'
+                  ? 'M 6 50 Q 32 10 56 50 T 106 50 T 156 50 T 196 50'
+                  : 'M 6 20 Q 32 50 56 80 T 106 20 T 156 80 T 196 50'
+              }
+              fill="none"
+              stroke={secondary}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: [0, 1, 1], opacity: [0, 1, 0] }}
+              transition={{ duration: tMed, ease: 'easeOut' }}
+            />
+            <motion.path
+              d={
+                event.cardId === 'sin'
+                  ? 'M 6 50 Q 32 90 56 50 T 106 50 T 156 50 T 196 50'
+                  : 'M 6 80 Q 32 50 56 20 T 106 80 T 156 20 T 196 50'
+              }
+              fill="none"
+              stroke={primary}
+              strokeWidth="2"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: [0, 1, 1], opacity: [0, 0.8, 0] }}
+              transition={{ duration: tMed, delay: 0.06 }}
+            />
+          </svg>
+        );
+      case 'i':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.g
+              initial={{ rotate: 0, opacity: 0.9 }}
+              animate={{ rotate: 90, opacity: 0 }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed, ease: 'easeOut' }}
+            >
+              <line x1="25" y1="50" x2="175" y2="50" stroke={primary} strokeWidth="3" />
+              <line x1="100" y1="8" x2="100" y2="92" stroke={secondary} strokeWidth="3" />
+              <circle cx="100" cy="50" r="24" fill="none" stroke={secondary} strokeWidth="2" strokeDasharray="6 6" />
+            </motion.g>
+          </svg>
+        );
+      case 'zero':
+      case 'hole':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.circle
+              cx="100"
+              cy="50"
+              r="42"
+              fill="rgba(0,0,0,0.85)"
+              stroke={primary}
+              strokeWidth="3.5"
+              initial={{ scale: 2.2, opacity: 0 }}
+              animate={{ scale: [2.2, 0.65, 0.15], opacity: [0, 0.95, 0] }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed, ease: 'easeInOut' }}
+            />
+            <motion.ellipse
+              cx="100"
+              cy="50"
+              rx="66"
+              ry="20"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="2.5"
+              initial={{ rotate: -18, scale: 1.5, opacity: 0.85 }}
+              animate={{ rotate: 165, scale: 0.3, opacity: 0 }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed }}
+            />
+          </svg>
+        );
+      case 'sigma':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            {[0, 60, 120, 180, 240, 300].map((deg) => {
+              const rad = (deg * Math.PI) / 180;
+              return (
+                <motion.line
+                  key={deg}
+                  x1={100 + Math.cos(rad) * 78}
+                  y1={50 + Math.sin(rad) * 44}
+                  x2="100"
+                  y2="50"
+                  stroke={deg % 120 === 0 ? secondary : primary}
+                  strokeWidth="3"
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
+                  transition={{ duration: tFast, delay: (deg / 360) * 0.08 }}
+                />
+              );
+            })}
+          </svg>
+        );
+      case 'integ':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.ellipse
+              cx="100"
+              cy="50"
+              rx="58"
+              ry="28"
+              fill="none"
+              stroke={primary}
+              strokeWidth="3.5"
+              strokeDasharray="12 8"
+              initial={{ scale: 1.6, rotate: 0, opacity: 0 }}
+              animate={{ scale: 0.82, rotate: -120, opacity: [0, 0.95, 0] }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed }}
+            />
+            <motion.ellipse
+              cx="100"
+              cy="50"
+              rx="46"
+              ry="22"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="2.5"
+              strokeDasharray="10 6"
+              initial={{ scale: 1.4, rotate: 45, opacity: 0 }}
+              animate={{ scale: 0.72, rotate: 150, opacity: [0, 0.9, 0] }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed, delay: 0.05 }}
+            />
+          </svg>
+        );
+      case 'deriv':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.line
+              x1="18"
+              y1="90"
+              x2="182"
+              y2="10"
+              stroke={secondary}
+              strokeWidth="4"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
+              transition={{ duration: tFast }}
+            />
+            {event.canceledIntegral && (
+              <motion.polygon
+                points="70,35 130,30 142,65 88,75"
+                fill="none"
+                stroke="#f5d0fe"
+                strokeWidth="3"
+                initial={{ scale: 0.7, opacity: 1 }}
+                animate={{ scale: 1.9, rotate: 28, opacity: 0 }}
+                style={{ originX: '100px', originY: '50px' }}
+                transition={{ duration: tMed }}
+              />
+            )}
+          </svg>
+        );
+      case 'lim':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.polygon
+              points="60,14 140,14 176,50 140,86 60,86 24,50"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="3.5"
+              initial={{ scale: 1.45, opacity: 0 }}
+              animate={{ scale: [1.45, 0.95, 1.05], opacity: [0, 1, 0] }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed }}
+            />
+          </svg>
+        );
+      case 'delta':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            {[0, 1].map((idx) => (
+              <motion.polygon
+                key={idx}
+                points="100,12 152,84 48,84"
+                fill="none"
+                stroke={idx === 0 ? primary : secondary}
+                strokeWidth="3"
+                initial={{ scale: 0.4, opacity: 0.9 }}
+                animate={{ scale: 1.65 + idx * 0.35, opacity: 0 }}
+                style={{ originX: '100px', originY: '54px' }}
+                transition={{ duration: tMed, delay: idx * 0.1 }}
+              />
+            ))}
+          </svg>
+        );
+      case 'nabla':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.polygon
+              points="46,16 154,16 100,88"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="3.5"
+              initial={{ scale: 0.4, opacity: 1 }}
+              animate={{ scale: 1.9, opacity: 0 }}
+              style={{ originX: '100px', originY: '48px' }}
+              transition={{ duration: tMed }}
+            />
+          </svg>
+        );
+      case 'block':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.g
+              initial={{ scale: 1.75, opacity: 0 }}
+              animate={{ scale: [1.75, 0.95, 1.05], opacity: [0, 1, 0] }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed }}
+            >
+              <circle cx="100" cy="50" r="34" fill="none" stroke={primary} strokeWidth="4.5" />
+              <line x1="74" y1="76" x2="126" y2="24" stroke={secondary} strokeWidth="4.5" />
+            </motion.g>
+          </svg>
+        );
+      case 'cap2':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.path
+              d="M 52 16 L 32 16 L 32 84 L 52 84"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="4.5"
+              initial={{ x: -26, opacity: 0 }}
+              animate={{ x: [ -26, 6, 0 ], opacity: [0, 1, 0] }}
+              transition={{ duration: tMed }}
+            />
+            <motion.path
+              d="M 148 16 L 168 16 L 168 84 L 148 84"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="4.5"
+              initial={{ x: 26, opacity: 0 }}
+              animate={{ x: [ 26, -6, 0 ], opacity: [0, 1, 0] }}
+              transition={{ duration: tMed }}
+            />
+          </svg>
+        );
+      case 'swap':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.path
+              d="M 32 34 C 72 8, 128 8, 168 34"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
+              transition={{ duration: tFast }}
+            />
+            <motion.path
+              d="M 168 66 C 128 92, 72 92, 32 66"
+              fill="none"
+              stroke={primary}
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
+              transition={{ duration: tFast, delay: 0.05 }}
+            />
+          </svg>
+        );
+      case 'die':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.rect
+              x="70"
+              y="20"
+              width="60"
+              height="60"
+              rx="10"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="3"
+              initial={{ rotate: 0, scale: 0.6, opacity: 0.9 }}
+              animate={{ rotate: 270, scale: 1.45, opacity: 0 }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed }}
+            />
+          </svg>
+        );
+      case 'bomb':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.circle
+              cx="100"
+              cy="50"
+              r="24"
+              fill={primary}
+              initial={{ scale: 0.2, opacity: 0.9 }}
+              animate={{ scale: 3.1, opacity: 0 }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed, ease: 'easeOut' }}
+            />
+            {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
+              const rad = (deg * Math.PI) / 180;
+              return (
+                <motion.line
+                  key={deg}
+                  x1="100"
+                  y1="50"
+                  x2={100 + Math.cos(rad) * 86}
+                  y2={50 + Math.sin(rad) * 46}
+                  stroke={secondary}
+                  strokeWidth="3"
+                  initial={{ pathLength: 0, opacity: 0.9 }}
+                  animate={{ pathLength: [0, 1], opacity: [0.9, 0] }}
+                  transition={{ duration: tFast }}
+                />
+              );
+            })}
+          </svg>
+        );
+      case 'thief':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.path
+              d="M 18 76 Q 92 14 182 28"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="4"
+              strokeLinecap="round"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
+              transition={{ duration: tFast }}
+            />
+            <motion.circle
+              cx="148"
+              cy="32"
+              r="14"
+              fill="none"
+              stroke={primary}
+              strokeWidth="3"
+              initial={{ scale: 0.3, opacity: 0 }}
+              animate={{ scale: 1.7, opacity: [0, 1, 0] }}
+              transition={{ duration: tFast, delay: 0.08 }}
+            />
+          </svg>
+        );
+      case 'plague':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            {[0, 120, 240].map((deg) => {
+              const rad = (deg * Math.PI) / 180;
+              return (
+                <motion.circle
+                  key={deg}
+                  cx={100 + Math.cos(rad) * 20}
+                  cy={50 + Math.sin(rad) * 14}
+                  r="18"
+                  fill="none"
+                  stroke={deg === 120 ? secondary : primary}
+                  strokeWidth="3"
+                  initial={{ scale: 0.4, rotate: 0, opacity: 0 }}
+                  animate={{ scale: 1.7, rotate: 90, opacity: [0, 0.9, 0] }}
+                  style={{ originX: '100px', originY: '50px' }}
+                  transition={{ duration: tMed }}
+                />
+              );
+            })}
+          </svg>
+        );
+      case 'storm':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.polyline
+              points="46,4 72,42 54,48 92,94"
+              fill="none"
+              stroke="#fef08a"
+              strokeWidth="3.5"
+              strokeLinejoin="round"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: [0, 1], opacity: [0, 1, 0, 1, 0] }}
+              transition={{ duration: tMed }}
+            />
+            <motion.polyline
+              points="154,4 128,44 148,50 112,94"
+              fill="none"
+              stroke={secondary}
+              strokeWidth="3.5"
+              strokeLinejoin="round"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: [0, 1], opacity: [0, 1, 0, 1, 0] }}
+              transition={{ duration: tMed, delay: 0.06 }}
+            />
+          </svg>
+        );
+      case 'pact':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.circle
+              cx="100"
+              cy="50"
+              r="38"
+              fill="none"
+              stroke={primary}
+              strokeWidth="3"
+              strokeDasharray="10 6"
+              initial={{ rotate: 0, scale: 0.6, opacity: 0 }}
+              animate={{ rotate: 180, scale: 1.35, opacity: [0, 0.95, 0] }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed }}
+            />
+            <motion.line
+              x1="44"
+              y1="14"
+              x2="156"
+              y2="86"
+              stroke={secondary}
+              strokeWidth="4"
+              initial={{ pathLength: 0, opacity: 0 }}
+              animate={{ pathLength: [0, 1], opacity: [0, 1, 0] }}
+              transition={{ duration: tFast, delay: 0.06 }}
+            />
+          </svg>
+        );
+      case 'double':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            {[46, 102].map((x, idx) => (
+              <motion.polyline
+                key={x}
+                points={`${x},22 ${x + 34},50 ${x},78`}
+                fill="none"
+                stroke={idx === 0 ? primary : secondary}
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                initial={{ x: -30, opacity: 0 }}
+                animate={{ x: [ -30, 26 ], opacity: [0, 1, 0] }}
+                transition={{ duration: tFast, delay: idx * 0.08 }}
+              />
+            ))}
+          </svg>
+        );
+      case 'morph':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            {[0, 90, 180, 270].map((deg, idx) => {
+              const rad = (deg * Math.PI) / 180;
+              return (
+                <motion.polygon
+                  key={deg}
+                  points="100,38 112,50 100,62 88,50"
+                  fill={idx % 2 === 0 ? secondary : '#a5b4fc'}
+                  initial={{ x: 0, y: 0, scale: 0.6, opacity: 0.9 }}
+                  animate={{
+                    x: Math.cos(rad) * 58,
+                    y: Math.sin(rad) * 28,
+                    rotate: 180,
+                    scale: 0.2,
+                    opacity: 0,
+                  }}
+                  style={{ originX: '100px', originY: '50px' }}
+                  transition={{ duration: tMed, delay: idx * 0.03 }}
+                />
+              );
+            })}
+          </svg>
+        );
+      case 'nuke':
+        return (
+          <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="w-full h-full">
+            <motion.circle
+              cx="100"
+              cy="50"
+              r="30"
+              fill="#ef4444"
+              initial={{ scale: 0.2, opacity: 0.95 }}
+              animate={{ scale: 3.4, opacity: 0 }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed }}
+            />
+            <motion.circle
+              cx="100"
+              cy="50"
+              r="36"
+              fill="none"
+              stroke="#fef08a"
+              strokeWidth="4"
+              strokeDasharray="24 14"
+              initial={{ rotate: 0, scale: 0.5, opacity: 0.95 }}
+              animate={{ rotate: 180, scale: 2.2, opacity: 0 }}
+              style={{ originX: '100px', originY: '50px' }}
+              transition={{ duration: tMed }}
+            />
+          </svg>
+        );
+      default:
+        return renderSlashLines([{ x1: 24, y1: 82, x2: 176, y2: 18, w: 3.5 }]);
+    }
+  };
+
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
+      {renderCardEffect()}
+    </div>
+  );
+}
+
 function renderTargetEffectArtwork(
   event: CardPlayEvent,
   accent: string,
   secondary: string,
   reducedMotion: boolean,
-  durationSec = EFFECT_DURATION_SEC
+  durationSec = EFFECT_DURATION_SEC,
+  lite3d = false
 ) {
   const dur = Math.max(0.6, durationSec);
   const speedScale = dur / EFFECT_DURATION_SEC;
@@ -548,6 +1496,13 @@ function renderTargetEffectArtwork(
       className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl z-20"
     >
       <div style={{ background: palette.bg }} className="absolute inset-0 z-0" />
+      <CardAttackVfxLayer
+        event={event}
+        primary={palette.primary}
+        secondary={palette.secondary}
+        durationSec={dur}
+        reducedMotion={reducedMotion}
+      />
       {!reducedMotion && (
         <motion.div
           aria-hidden="true"
@@ -558,13 +1513,16 @@ function renderTargetEffectArtwork(
           className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border-2 z-15"
         />
       )}
-      <CardFx3D
-        event={event}
-        accent={palette.primary}
-        secondary={palette.secondary}
-        durationSec={dur}
-        reducedMotion={reducedMotion}
-      />
+      <Suspense fallback={null}>
+        <LazyCardFx3D
+          event={event}
+          accent={palette.primary}
+          secondary={palette.secondary}
+          durationSec={dur}
+          reducedMotion={reducedMotion}
+          lite3d={lite3d}
+        />
+      </Suspense>
       {CARD_META[event.cardId] && (
         <div
           style={{ borderColor: `${palette.primary}66` }}
@@ -649,6 +1607,7 @@ export function CardActivationOverlay({
 
         const containerMotion = getTypeContainerMotion(meta.type);
         const cardMotion = getTypeCardMotion(meta.type);
+        const bannerPalette = getSceneAccentPalette(activeEvent, theme.accentHex, theme.secondaryHex);
 
         return (
           <React.Fragment key={activeEvent.uid}>
@@ -701,6 +1660,15 @@ export function CardActivationOverlay({
                   onDismiss ? 'pointer-events-auto cursor-pointer' : ''
                 }`}
               >
+                <div className="pointer-events-none absolute inset-0 opacity-40 z-0 overflow-hidden">
+                  <CardAttackVfxLayer
+                    event={activeEvent}
+                    primary={bannerPalette.primary}
+                    secondary={bannerPalette.secondary}
+                    durationSec={durationSec}
+                    reducedMotion={prefersReduced}
+                  />
+                </div>
                 {!prefersReduced && (
                   <motion.div
                     aria-hidden="true"
@@ -783,45 +1751,80 @@ export function CardActivationOverlay({
   );
 }
 
+const GLOBAL_AFFECTING_CARDS = new Set(['hole', 'nuke', 'storm']);
+
+export function isPlayerAffectedByEvent(
+  event: CardPlayEvent | null,
+  playerIdx: number,
+  finished = false
+): boolean {
+  if (!event || event.kind !== 'play') return false;
+  if (event.targetIdx === playerIdx) return true;
+  if (event.cardId === 'swap' && event.actorIdx === playerIdx) return true;
+  if (GLOBAL_AFFECTING_CARDS.has(event.cardId) && !finished) return true;
+  return false;
+}
+
 interface TargetImpactBadgeProps {
   event: CardPlayEvent | null;
   playerIdx: number;
+  finished?: boolean;
   durationMs?: number;
 }
 
 export function TargetImpactBadge({
   event,
   playerIdx,
+  finished = false,
   durationMs = CARD_EFFECT_DURATION_MS,
 }: TargetImpactBadgeProps) {
   const prefersReduced = useReducedMotion() ?? false;
-  if (!event || event.kind !== 'play' || event.targetIdx !== playerIdx) return null;
+  if (!event || !isPlayerAffectedByEvent(event, playerIdx, finished)) return null;
 
-  const meta = CARD_META[event.cardId];
+  const isPrimaryTarget = event.targetIdx === playerIdx;
+  const effectiveEvent: CardPlayEvent = isPrimaryTarget
+    ? event
+    : event.cardId === 'swap' && event.actorIdx === playerIdx
+    ? {
+        ...event,
+        targetIdx: playerIdx,
+        beforeStr: event.afterStr,
+        afterStr: event.swapTargetAfterStr,
+      }
+    : {
+        ...event,
+        targetIdx: playerIdx,
+        beforeStr: undefined,
+        afterStr: undefined,
+        hitZero: false,
+      };
+
+  const meta = CARD_META[effectiveEvent.cardId];
   const theme = meta ? CARD_THEMES[meta.type] : CARD_THEMES.special;
-  const accentColor = event.hitZero
+  const accentColor = effectiveEvent.hitZero
     ? '#fbbf24'
-    : event.canceledIntegral || event.purgedEffects || event.activatedIntegral
+    : effectiveEvent.canceledIntegral || effectiveEvent.purgedEffects || effectiveEvent.activatedIntegral
     ? '#c084fc'
-    : event.canceledLimit || event.activatedLimit
+    : effectiveEvent.canceledLimit || effectiveEvent.activatedLimit
     ? '#5eead4'
-    : event.activatedDelta || event.triggeredDelta
+    : effectiveEvent.activatedDelta || effectiveEvent.triggeredDelta
     ? '#e879f9'
-    : event.blockedTurn
+    : effectiveEvent.blockedTurn
     ? '#fb7185'
-    : event.cappedHand
+    : effectiveEvent.cappedHand
     ? '#34d399'
-    : event.swappedTargets
+    : effectiveEvent.swappedTargets
     ? '#38bdf8'
-    : event.isAttack
+    : effectiveEvent.isAttack
     ? '#f87171'
     : theme.accentHex;
 
   return renderTargetEffectArtwork(
-    event,
+    effectiveEvent,
     accentColor,
     theme.secondaryHex,
     prefersReduced,
-    Math.max(0.4, durationMs / 1000)
+    Math.max(0.4, durationMs / 1000),
+    !isPrimaryTarget && GLOBAL_AFFECTING_CARDS.has(effectiveEvent.cardId)
   );
 }

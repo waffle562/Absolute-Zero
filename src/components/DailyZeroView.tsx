@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Calendar, Check, Copy, Eye, EyeOff, RotateCcw, Sparkles } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Calendar, Check, Copy, Eye, EyeOff, RotateCcw, Sparkles, X } from 'lucide-react';
 import { getActionTones } from '../game/actionTone';
 import {
   ActionOption,
@@ -21,11 +21,18 @@ import {
   valFromInt,
 } from '../game/mathEngine';
 import { playDuelCardFx, playErrorBuzz, playTone, playWinFanfare, speakCardAction } from '../game/soundFx';
-import { DuelCard } from './CardPlayEffects';
+import {
+  CardActivationOverlay,
+  CardPlayEvent,
+  DuelCard,
+  FxSpeed,
+  TargetImpactBadge,
+} from './CardPlayEffects';
 
 interface DailyZeroViewProps {
   soundEnabled: boolean;
   voiceEnabled: boolean;
+  fxSpeed?: FxSpeed;
   onBack: () => void;
   onBestUpdated?: (dateKey: string, bestUsed: number) => void;
 }
@@ -41,6 +48,7 @@ interface DailyStepRecord {
 export default function DailyZeroView({
   soundEnabled,
   voiceEnabled,
+  fxSpeed = 'fast',
   onBack,
   onBestUpdated,
 }: DailyZeroViewProps) {
@@ -56,6 +64,33 @@ export default function DailyZeroView({
   const [toast, setToast] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showOptimal, setShowOptimal] = useState(false);
+  const [activeFx, setActiveFx] = useState<CardPlayEvent | null>(null);
+  const fxUidRef = useRef(0);
+  const fxTimerRef = useRef<number | null>(null);
+  const fxDurationMs = fxSpeed === 'off' ? 0 : fxSpeed === 'fast' ? 1200 : 1750;
+
+  useEffect(() => {
+    return () => {
+      if (fxTimerRef.current !== null) window.clearTimeout(fxTimerRef.current);
+    };
+  }, []);
+
+  const dismissActiveFx = () => {
+    if (fxTimerRef.current !== null) {
+      window.clearTimeout(fxTimerRef.current);
+      fxTimerRef.current = null;
+    }
+    setActiveFx(null);
+  };
+
+  const handleSelectCardUid = useCallback(
+    (uid: number) => {
+      playTone(soundEnabled, 520, 0.06, 'triangle', 0.05);
+      setToast(null);
+      setSelectedCardUid((prev) => (prev === uid ? null : uid));
+    },
+    [soundEnabled]
+  );
 
   const solved = isZero(value);
   const remainingCards = puzzle.cards.filter((c) => !usedUids.includes(c.uid));
@@ -91,6 +126,7 @@ export default function DailyZeroView({
 
   const handleReset = () => {
     playTone(soundEnabled, 420, 0.07, 'sine', 0.05);
+    dismissActiveFx();
     setUsedUids([]);
     setValue(valFromInt(puzzle.startNumber));
     setIntegralActive(false);
@@ -147,6 +183,8 @@ export default function DailyZeroView({
       hitZero,
     });
 
+    const beforeStr = formatValue(value);
+    const afterStr = formatValue(act.nextVal!);
     const nextUsed = [...usedUids, selectedCard.uid];
     setStepsLog((prev) => [
       ...prev,
@@ -154,8 +192,8 @@ export default function DailyZeroView({
         cardSym: meta.sym,
         cardName: meta.name,
         desc: act.desc ?? act.label,
-        beforeStr: formatValue(value),
-        afterStr: formatValue(act.nextVal!),
+        beforeStr,
+        afterStr,
       },
     ]);
     setUsedUids(nextUsed);
@@ -165,6 +203,36 @@ export default function DailyZeroView({
     setDeltaActive(nextDelta);
     setSelectedCardUid(null);
     setToast(null);
+
+    if (fxDurationMs > 0) {
+      fxUidRef.current += 1;
+      setActiveFx({
+        uid: fxUidRef.current,
+        kind: 'play',
+        cardId: selectedCard.id,
+        actorIdx: 0,
+        actorName: 'You',
+        targetIdx: 0,
+        targetName: 'Puzzle Target',
+        actionDesc: act.desc ?? act.label,
+        beforeStr,
+        afterStr,
+        isAttack: false,
+        activatedIntegral: !integralActive && nextInteg,
+        canceledIntegral,
+        activatedLimit: !limitActive && nextLimit,
+        canceledLimit,
+        activatedDelta: !deltaActive && nextDelta,
+        triggeredDelta,
+        purgedEffects,
+        hitZero,
+      });
+      if (fxTimerRef.current !== null) window.clearTimeout(fxTimerRef.current);
+      fxTimerRef.current = window.setTimeout(() => {
+        fxTimerRef.current = null;
+        setActiveFx(null);
+      }, fxDurationMs);
+    }
 
     if (hitZero) {
       const updatedBest = saveDailyZeroBest(nextUsed.length, puzzle.dateKey);
@@ -195,136 +263,125 @@ export default function DailyZeroView({
   const dist = distanceToZero(value);
 
   return (
-    <main className="flex-1 w-full max-w-[960px] mx-auto px-4 sm:px-6 py-5 flex flex-col gap-4">
+    <main className="relative z-10 flex-1 w-full max-w-[1040px] mx-auto px-3 sm:px-6 py-3 sm:py-5 flex flex-col gap-3 sm:gap-4">
       {/* Header Bar */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2.5">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5"
+            className="btn-game-play min-h-[44px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Menu
+            <ArrowLeft className="w-4 h-4" />
+            <span>Menu</span>
           </button>
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-xs font-bold text-amber-200">
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Daily Zero · {puzzle.dateKey}</span>
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-200 truncate">
+            <Calendar className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="truncate">Daily Zero · {puzzle.dateKey}</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           {bestUsed !== null && (
-            <div className="px-3 py-1.5 rounded-xl bg-emerald-950/60 border border-emerald-400/40 text-xs font-semibold text-emerald-200">
-              Today&apos;s Best: <strong className="font-mono-num">{bestUsed}</strong> cards
-            </div>
+            <span className="text-xs font-semibold text-emerald-300">
+              Best: <strong className="font-mono-num">{bestUsed}</strong> cards
+            </span>
           )}
           <button
             type="button"
             onClick={() => setShowOptimal((s) => !s)}
-            className={`px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 ${
+            className={`btn-game-play min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
               showOptimal
                 ? 'bg-amber-500/20 border-amber-400 text-amber-200'
                 : 'bg-white/10 hover:bg-white/15 border-white/15'
             }`}
           >
             {showOptimal ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            {showOptimal ? 'Hide Solution' : 'Show Solution'}
+            <span>{showOptimal ? 'Hide Solution' : 'Solution'}</span>
           </button>
           <button
             type="button"
             onClick={handleReset}
-            className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5"
+            className="btn-game-play min-h-[44px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Reset
+            <span>Reset</span>
           </button>
         </div>
       </div>
 
       {/* Puzzle Target Card */}
-      <section className="rounded-2xl bg-[#082018]/80 border border-white/15 p-5 flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">Daily Zero Puzzle</h1>
-            <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-              Start at <strong className="font-mono-num text-white">{puzzle.startNumber}</strong> and reach exact{' '}
-              <strong className="text-emerald-300">0</strong> using as few of the 6 cards as possible (each card once).
-            </p>
-          </div>
+      <section className="relative rounded-2xl arena-panel border border-white/15 p-4 sm:p-5 flex flex-col gap-3 overflow-hidden">
+        <TargetImpactBadge event={activeFx} playerIdx={0} durationMs={fxDurationMs} />
+        <div
+          className={`flex flex-col gap-3 transition-opacity duration-150 ${
+            activeFx ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div className="min-w-0">
+              <h1 className="font-display text-xl sm:text-3xl font-extrabold text-white">Daily Zero Puzzle</h1>
+              <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                Start at <strong className="font-mono-num text-white">{puzzle.startNumber}</strong> · reach exact{' '}
+                <strong className="text-emerald-300">0</strong> in minimal cards.
+              </p>
+            </div>
 
-          <div className="flex items-center gap-4">
-            <div className="text-right">
-              <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Cards Used</div>
-              <div className="font-mono-num text-2xl font-bold text-amber-300">
-                {usedUids.length} / {puzzle.cards.length}
+            <div className="flex items-center gap-3 ml-auto">
+              <div className="text-right">
+                <div className="text-[11px] text-slate-400 font-semibold">Used</div>
+                <div className="font-mono-num text-lg sm:text-2xl font-extrabold text-amber-300">
+                  {usedUids.length}/{puzzle.cards.length}
+                </div>
+              </div>
+              <div className="flex items-baseline gap-2 bg-black/40 border border-white/15 rounded-xl px-3.5 py-2">
+                <span className="hidden sm:inline text-xs font-semibold text-slate-300">Value</span>
+                <span className="font-display font-extrabold text-2xl sm:text-4xl text-white font-mono-num">
+                  {formatValue(value)}
+                </span>
+                {approx && <span className="font-mono-num text-xs text-slate-300">{approx}</span>}
               </div>
             </div>
-            <div className="flex items-baseline gap-2.5 bg-black/35 border border-white/15 rounded-xl px-4 py-2.5">
-              <span className="text-xs font-semibold text-slate-300">Value</span>
-              <span className="font-display font-bold text-3xl sm:text-4xl text-white font-mono-num">
-                {formatValue(value)}
-              </span>
-              {approx && <span className="font-mono-num text-xs text-slate-300">{approx}</span>}
-            </div>
           </div>
-        </div>
 
-        <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
-          <span className={activeTags.length > 0 ? 'text-violet-200 font-semibold' : 'text-slate-400'}>
-            {activeTags.length > 0 ? activeTags.join(' · ') : 'No active curses or shields'}
-          </span>
-          <span className="font-mono-num text-slate-300">
-            {solved ? 'Exact 0 reached!' : `Distance to 0: ${dist.toFixed(4)}`}
-          </span>
-        </div>
-
-        {toast && (
-          <div className="px-3.5 py-2 rounded-lg text-sm font-semibold bg-red-500/20 border border-red-400/55 text-red-100">
-            {toast}
-          </div>
-        )}
-
-        {/* Legal Actions for Selected Card */}
-        {!solved && selectedCard && (
-          <div className="pt-3 border-t border-white/10 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-slate-300">
-              Play {CARD_META[selectedCard.id].sym} ({CARD_META[selectedCard.id].name}):
+          <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+            <span className={activeTags.length > 0 ? 'text-violet-200 font-semibold' : 'text-slate-400'}>
+              {activeTags.length > 0 ? activeTags.join(' · ') : 'No active curses or shields'}
             </span>
-            {actions.map((act, i) => {
-              const preview = act.legal && act.nextVal ? formatValue(act.nextVal) : 'Blocked';
-              const toneInfo = actionTones[i];
-              return (
-                <button
-                  key={`${selectedCard.uid}-${i}`}
-                  type="button"
-                  title={toneInfo.hint}
-                  onClick={() => handlePlayAction(act)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-bold border transition-transform duration-150 hover:-translate-y-0.5 ${toneInfo.className}`}
-                >
-                  <span>{act.label}</span>
-                  <span className="font-mono-num text-xs opacity-90">→ {preview}</span>
-                </button>
-              );
-            })}
+            <span className="font-mono-num text-slate-300">
+              {solved ? 'Exact 0 reached!' : `Distance: ${dist.toFixed(4)}`}
+            </span>
           </div>
-        )}
+
+          {toast && (
+            <div className="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-red-500/20 border border-red-400/55 text-red-100">
+              {toast}
+            </div>
+          )}
+        </div>
       </section>
+
+      <CardActivationOverlay
+        event={activeFx}
+        placement="bottom"
+        durationMs={fxDurationMs}
+        onDismiss={dismissActiveFx}
+      />
 
       {/* Solved Banner */}
       {solved && (
-        <section className="rounded-2xl bg-emerald-950/65 border border-emerald-400/50 p-5 space-y-4">
-          <div className="flex items-start justify-between gap-4 flex-wrap">
+        <section className="rounded-2xl bg-emerald-950/65 border border-emerald-400/50 p-4 sm:p-5 space-y-3">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
             <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 uppercase tracking-wider mb-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 mb-1">
                 <Sparkles className="w-4 h-4" />
-                Puzzle Solved
+                <span>Puzzle Solved</span>
               </div>
-              <h2 className="font-display text-2xl font-bold text-white">
+              <h2 className="font-display text-xl sm:text-2xl font-extrabold text-white">
                 Reached 0 in {usedUids.length} {usedUids.length === 1 ? 'card' : 'cards'}!
               </h2>
-              <p className="text-sm text-slate-200 mt-1">
-                Optimal solution: <strong className="font-mono-num text-amber-300">{puzzle.optimalCards}</strong> cards
+              <p className="text-xs sm:text-sm text-slate-200 mt-1">
+                Optimal: <strong className="font-mono-num text-amber-300">{puzzle.optimalCards}</strong> cards
                 {bestUsed !== null && (
                   <>
                     {' · '}Today&apos;s best:{' '}
@@ -334,26 +391,19 @@ export default function DailyZeroView({
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => void handleCopyResult()}
-                className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm inline-flex items-center gap-1.5"
+                className="btn-game-cta min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm inline-flex items-center gap-1.5"
               >
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                {copied ? 'Copied!' : 'Copy result'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowOptimal((s) => !s)}
-                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-sm font-semibold"
-              >
-                {showOptimal ? 'Hide Solution' : 'Show Solution'}
+                <span>{copied ? 'Copied!' : 'Copy Result'}</span>
               </button>
               <button
                 type="button"
                 onClick={handleReset}
-                className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-sm font-semibold"
+                className="btn-game-play min-h-[44px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-sm font-semibold"
               >
                 Try Again
               </button>
@@ -371,7 +421,7 @@ export default function DailyZeroView({
             <button
               type="button"
               onClick={() => setShowOptimal(false)}
-              className="text-xs text-slate-300 hover:text-white underline"
+              className="min-h-[44px] px-2 text-xs text-slate-300 hover:text-white underline"
             >
               Hide
             </button>
@@ -386,29 +436,36 @@ export default function DailyZeroView({
         </section>
       )}
 
-      {/* Available Cards */}
-      <section className="rounded-2xl bg-[#082018]/65 border border-white/15 p-5 space-y-3">
+      {/* Available Cards + Thumb Action Dock */}
+      <section className="mt-auto rounded-2xl arena-panel border border-white/15 p-3.5 sm:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-bold text-white">
-            Available Cards ({remainingCards.length} left)
-          </span>
-          {!solved && remainingCards.length === 0 && (
-            <span className="text-xs font-semibold text-rose-300">
-              Out of cards — click Reset to try another route!
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-bold text-white">
+              Your Cards ({remainingCards.length} left)
             </span>
-          )}
+            {!solved && remainingCards.length > 0 && selectedCard === null && (
+              <span className="hidden sm:inline text-xs text-slate-300">· Tap a card to play</span>
+            )}
+          </div>
+          {!solved && remainingCards.length === 0 ? (
+            <span className="text-xs font-semibold text-rose-300">
+              Out of cards — tap Reset!
+            </span>
+          ) : !solved && remainingCards.length > 3 ? (
+            <span className="sm:hidden text-[11px] font-semibold text-amber-300/90">Swipe cards →</span>
+          ) : null}
         </div>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible snap-x snap-mandatory gap-2.5 sm:gap-3 pt-3.5 pb-1.5 px-1 -mx-1 no-scrollbar">
           {puzzle.cards.map((card) => {
             const isUsed = usedUids.includes(card.uid);
             if (isUsed) {
               return (
                 <div
                   key={card.uid}
-                  className="w-[74px] sm:w-[84px] h-[106px] sm:h-[118px] rounded-xl border border-dashed border-white/15 bg-black/25 flex flex-col items-center justify-center text-xs text-slate-500"
+                  className="shrink-0 w-[104px] sm:w-[122px] lg:w-[134px] min-h-[146px] sm:min-h-[164px] lg:min-h-[176px] rounded-xl border border-dashed border-white/15 bg-black/25 flex flex-col items-center justify-center text-xs text-slate-500"
                 >
-                  <span className="font-mono-num font-bold text-base">{CARD_META[card.id].sym}</span>
+                  <span className="font-mono-num font-bold text-lg">{CARD_META[card.id].sym}</span>
                   <span>Used</span>
                 </div>
               );
@@ -419,26 +476,57 @@ export default function DailyZeroView({
                 card={card}
                 selectable={!solved}
                 isSelected={card.uid === selectedCardUid}
-                onSelect={() => {
-                  playTone(soundEnabled, 520, 0.06, 'triangle', 0.05);
-                  setToast(null);
-                  setSelectedCardUid((prev) => (prev === card.uid ? null : card.uid));
-                }}
+                onSelectUid={handleSelectCardUid}
               />
             );
           })}
         </div>
 
+        {/* Thumb-zone Action Buttons right below cards */}
+        {!solved && selectedCard && (
+          <div className="rounded-xl bg-black/40 border border-white/15 p-3 space-y-2.5 animate-panel-in">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-300">
+                Play {CARD_META[selectedCard.id].sym} ({CARD_META[selectedCard.id].name}):
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedCardUid(null)}
+                className="min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Clear</span>
+              </button>
+            </div>
+            <div className="flex flex-wrap items-stretch sm:items-center gap-2">
+              {actions.map((act, i) => {
+                const preview = act.legal && act.nextVal ? formatValue(act.nextVal) : 'Blocked';
+                const toneInfo = actionTones[i];
+                return (
+                  <button
+                    key={`${selectedCard.uid}-${i}`}
+                    type="button"
+                    title={toneInfo.hint}
+                    onClick={() => handlePlayAction(act)}
+                    className={`btn-game-play min-h-[48px] flex-1 sm:flex-initial min-w-[144px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold border whitespace-nowrap ${toneInfo.className}`}
+                  >
+                    <span>{act.label}</span>
+                    <span className="font-mono-num text-xs opacity-90">→ {preview}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {stepsLog.length > 0 && (
-          <div className="pt-3 border-t border-white/10 space-y-1">
+          <div className="pt-2 border-t border-white/10 space-y-1">
             <div className="text-xs font-semibold text-slate-300">Your Moves</div>
-            <div className="flex flex-wrap gap-2 text-xs font-mono-num">
+            <div className="flex flex-wrap gap-2 text-xs font-mono-num text-slate-200">
               {stepsLog.map((s, idx) => (
-                <span
-                  key={idx}
-                  className="px-2.5 py-1 rounded-lg bg-black/30 border border-white/10 text-slate-200"
-                >
-                  {idx + 1}. {s.cardSym} ({s.beforeStr} → {s.afterStr})
+                <span key={idx}>
+                  {idx + 1}. {s.cardSym} ({s.beforeStr}→{s.afterStr})
+                  {idx < stepsLog.length - 1 && <span className="text-slate-500 ml-1.5">·</span>}
                 </span>
               ))}
             </div>

@@ -39,6 +39,10 @@ export function playTone(
     gain.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
     osc.start(t0);
     osc.stop(t0 + duration + 0.02);
   } catch {
@@ -70,6 +74,10 @@ export function playSweep(
     gain.gain.exponentialRampToValueAtTime(0.0008, t0 + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
     osc.start(t0);
     osc.stop(t0 + duration + 0.02);
   } catch {
@@ -642,4 +650,620 @@ export function speakCardAction(enabled: boolean, meta: SpeakCardMeta): void {
     // Ignore browser speech synthesis restrictions
   }
 }
+
+/* ============================================================================
+   PROCEDURAL BGM SEQUENCER (Zero external files, distinct themes per game mode)
+   - menu:standard: Calm mathematical lounge prep
+   - menu:chaos: Brooding crimson pre-battle omen
+   - battle:standard: Tactical mind-game & chess-clock duel
+   - battle:chaos: High-stakes Phrygian strategy showdown (original Chaos BGM)
+   - battle:blitz: Urgent 142 BPM F#m staccato clockwork rush
+   - battle:overdrive: Driving 130 BPM Am synthwave chain-combo pulse
+   - battle:rift: Ethereal Eb Lydian harmonic shimmer (Complex Plane & Series Sprint)
+   - battle:overflow: Brooding high-stakes C#m tactical tension (Overflow Theorem)
+   ============================================================================ */
+
+export type BgmMood = 'standard' | 'chaos' | 'blitz' | 'overdrive' | 'rift' | 'overflow';
+export type BgmScene = 'menu' | 'battle';
+
+interface BgmEngineState {
+  active: boolean;
+  mood: BgmMood;
+  scene: BgmScene;
+  step: number;
+  timerId: number | null;
+  masterGain: GainNode | null;
+  filterNode: BiquadFilterNode | null;
+  noiseBuffer: AudioBuffer | null;
+  unlockBound: boolean;
+  visibilityBound: boolean;
+}
+
+const bgm: BgmEngineState = {
+  active: false,
+  mood: 'standard',
+  scene: 'menu',
+  step: 0,
+  timerId: null,
+  masterGain: null,
+  filterNode: null,
+  noiseBuffer: null,
+  unlockBound: false,
+  visibilityBound: false,
+};
+
+interface BgmTrackDef {
+  stepMs: number;
+  cutoffHz: number;
+  bass: number[];
+  ostinato: number[];
+  lead: number[];
+  padRoots: number[];
+  padThirdRatio: number[];
+  padStepMod?: number;
+  padDurSec?: number;
+  bassDurSec?: number;
+  ostDurSec?: number;
+  ostVol?: number;
+  bassWave: OscillatorType;
+  leadWave: OscillatorType;
+  percMode: 'none' | 'pulse' | 'tactical' | 'storm';
+}
+
+const LEGACY_CHAOS_BASS = [
+  164.81, 164.81, 0, 196.0, 164.81, 0, 220.0, 196.0,
+  174.61, 174.61, 0, 246.94, 220.0, 196.0, 174.61, 164.81,
+];
+const LEGACY_CHAOS_ARP = [
+  329.63, 349.23, 493.88, 659.25, 493.88, 392.0, 523.25, 440.0,
+  349.23, 440.0, 587.33, 659.25, 523.25, 493.88, 392.0, 349.23,
+];
+
+const TRACKS: Record<
+  'menu:standard' | 'menu:chaos' | 'battle:standard' | 'battle:chaos' | 'battle:blitz' | 'battle:overdrive' | 'battle:rift' | 'battle:overflow',
+  BgmTrackDef
+> = {
+  // 1. Outside game — Standard (86 BPM, warm contemplative Dm9 -> Bbmaj7 -> G6 -> Asus4)
+  'menu:standard': {
+    stepMs: 348,
+    cutoffHz: 1450,
+    bass: [
+      146.83, 0, 0, 0, 146.83, 0, 164.81, 0,
+      116.54, 0, 0, 0, 116.54, 0, 130.81, 0,
+      98.0, 0, 0, 0, 98.0, 0, 123.47, 0,
+      110.0, 0, 0, 0, 110.0, 0, 130.81, 0,
+    ],
+    ostinato: [
+      293.66, 0, 440.0, 0, 523.25, 0, 440.0, 0,
+      233.08, 0, 349.23, 0, 440.0, 0, 349.23, 0,
+      196.0, 0, 293.66, 0, 392.0, 0, 329.63, 0,
+      220.0, 0, 329.63, 0, 392.0, 0, 329.63, 0,
+    ],
+    lead: [
+      0, 0, 659.25, 0, 0, 587.33, 0, 440.0,
+      0, 0, 587.33, 0, 0, 523.25, 0, 0,
+      0, 0, 493.88, 0, 0, 440.0, 0, 392.0,
+      0, 0, 440.0, 0, 0, 523.25, 587.33, 0,
+    ],
+    padRoots: [146.83, 116.54, 98.0, 110.0],
+    padThirdRatio: [1.1892, 1.2599, 1.2599, 1.3348],
+    bassWave: 'triangle',
+    leadWave: 'sine',
+    percMode: 'none',
+  },
+
+  // 2. Outside game — Chaos (96 BPM, ominous Dm -> Eb/D -> Gm7 -> A7b9)
+  'menu:chaos': {
+    stepMs: 312,
+    cutoffHz: 1350,
+    bass: [
+      146.83, 0, 0, 146.83, 0, 0, 146.83, 0,
+      155.56, 0, 0, 155.56, 0, 0, 146.83, 0,
+      98.0, 0, 0, 98.0, 0, 0, 116.54, 0,
+      110.0, 0, 0, 110.0, 0, 0, 138.59, 0,
+    ],
+    ostinato: [
+      293.66, 0, 349.23, 0, 440.0, 0, 349.23, 0,
+      311.13, 0, 392.0, 0, 466.16, 0, 392.0, 0,
+      196.0, 0, 293.66, 0, 349.23, 0, 293.66, 0,
+      220.0, 0, 277.18, 0, 329.63, 0, 293.66, 0,
+    ],
+    lead: [
+      0, 0, 0, 659.25, 0, 0, 698.46, 0,
+      0, 0, 0, 622.25, 0, 0, 587.33, 0,
+      0, 0, 0, 587.33, 0, 0, 466.16, 0,
+      0, 0, 0, 554.37, 0, 0, 440.0, 0,
+    ],
+    padRoots: [146.83, 155.56, 98.0, 110.0],
+    padThirdRatio: [1.1892, 1.2599, 1.1892, 1.2599],
+    bassWave: 'triangle',
+    leadWave: 'triangle',
+    percMode: 'pulse',
+  },
+
+  // 3. Inside game — Standard (120 BPM, analytical mind-game duel: Cm -> Ab -> Fm -> G)
+  'battle:standard': {
+    stepMs: 250,
+    cutoffHz: 2150,
+    bass: [
+      130.81, 0, 130.81, 0, 196.0, 0, 130.81, 146.83,
+      103.83, 0, 103.83, 0, 155.56, 0, 103.83, 130.81,
+      87.31, 0, 87.31, 0, 130.81, 0, 87.31, 103.83,
+      98.0, 0, 98.0, 0, 146.83, 0, 123.47, 146.83,
+    ],
+    ostinato: [
+      261.63, 392.0, 311.13, 392.0, 261.63, 392.0, 311.13, 293.66,
+      207.65, 311.13, 261.63, 311.13, 207.65, 311.13, 261.63, 246.94,
+      174.61, 261.63, 207.65, 261.63, 174.61, 261.63, 207.65, 196.0,
+      196.0, 293.66, 246.94, 293.66, 196.0, 349.23, 329.63, 293.66,
+    ],
+    lead: [
+      392.0, 0, 622.25, 0, 587.33, 523.25, 466.16, 0,
+      415.3, 0, 523.25, 0, 466.16, 415.3, 392.0, 0,
+      349.23, 0, 523.25, 0, 493.88, 0, 587.33, 0,
+      392.0, 0, 587.33, 523.25, 493.88, 0, 392.0, 0,
+    ],
+    padRoots: [130.81, 103.83, 87.31, 98.0],
+    padThirdRatio: [1.1892, 1.2599, 1.1892, 1.2599],
+    bassWave: 'triangle',
+    leadWave: 'triangle',
+    percMode: 'tactical',
+  },
+
+  // 4. Inside game — Chaos (Original Chaos Mode 134 BPM driving Phrygian synth groove)
+  'battle:chaos': {
+    stepMs: 224,
+    cutoffHz: 2350,
+    bass: [...LEGACY_CHAOS_BASS, ...LEGACY_CHAOS_BASS],
+    ostinato: [...LEGACY_CHAOS_ARP, ...LEGACY_CHAOS_ARP],
+    lead: Array(32).fill(0),
+    padRoots: [164.81, 174.61, 196.0, 146.83],
+    padThirdRatio: [0, 0, 0, 0],
+    padStepMod: 4,
+    padDurSec: 0.85,
+    bassDurSec: 0.2,
+    ostDurSec: 0.22,
+    ostVol: 0.095,
+    bassWave: 'sawtooth',
+    leadWave: 'triangle',
+    percMode: 'none',
+  },
+
+  // 5. Inside game — Delta Blitz (142 BPM crisp staccato clockwork rush in F#m -> D -> Bm -> C#7)
+  'battle:blitz': {
+    stepMs: 211,
+    cutoffHz: 2450,
+    bass: [
+      185.0, 0, 185.0, 220.0, 185.0, 0, 277.18, 0,
+      146.83, 0, 146.83, 185.0, 146.83, 0, 220.0, 0,
+      123.47, 0, 123.47, 146.83, 123.47, 0, 185.0, 0,
+      138.59, 0, 138.59, 185.0, 207.65, 0, 246.94, 0,
+    ],
+    ostinato: [
+      369.99, 554.37, 440.0, 554.37, 369.99, 554.37, 659.25, 554.37,
+      293.66, 440.0, 369.99, 440.0, 293.66, 440.0, 554.37, 440.0,
+      246.94, 369.99, 293.66, 369.99, 246.94, 369.99, 440.0, 369.99,
+      277.18, 415.3, 329.63, 415.3, 493.88, 415.3, 329.63, 277.18,
+    ],
+    lead: [
+      739.99, 0, 659.25, 0, 554.37, 0, 440.0, 554.37,
+      587.33, 0, 554.37, 0, 440.0, 0, 369.99, 0,
+      493.88, 0, 554.37, 0, 587.33, 0, 659.25, 0,
+      554.37, 0, 622.25, 0, 659.25, 0, 830.61, 0,
+    ],
+    padRoots: [185.0, 146.83, 123.47, 138.59],
+    padThirdRatio: [1.1892, 1.2599, 1.1892, 1.2599],
+    bassDurSec: 0.16,
+    ostDurSec: 0.14,
+    ostVol: 0.08,
+    bassWave: 'triangle',
+    leadWave: 'triangle',
+    percMode: 'tactical',
+  },
+
+  // 6. Inside game — Chain Rule 2× / Overdrive (130 BPM driving Am -> F -> Dm -> E combo synth)
+  'battle:overdrive': {
+    stepMs: 230,
+    cutoffHz: 2400,
+    bass: [
+      110.0, 220.0, 110.0, 220.0, 110.0, 220.0, 130.81, 220.0,
+      87.31, 174.61, 87.31, 174.61, 87.31, 174.61, 110.0, 174.61,
+      146.83, 293.66, 146.83, 293.66, 146.83, 293.66, 164.81, 293.66,
+      164.81, 329.63, 164.81, 329.63, 196.0, 246.94, 207.65, 164.81,
+    ],
+    ostinato: [
+      440.0, 523.25, 659.25, 880.0, 659.25, 523.25, 440.0, 659.25,
+      349.23, 440.0, 523.25, 698.46, 523.25, 440.0, 349.23, 523.25,
+      293.66, 349.23, 440.0, 587.33, 440.0, 349.23, 293.66, 440.0,
+      329.63, 415.3, 493.88, 659.25, 493.88, 415.3, 329.63, 493.88,
+    ],
+    lead: [
+      880.0, 0, 783.99, 659.25, 0, 523.25, 659.25, 0,
+      698.46, 0, 659.25, 523.25, 0, 440.0, 523.25, 0,
+      587.33, 0, 659.25, 783.99, 0, 659.25, 587.33, 0,
+      659.25, 0, 830.61, 0, 987.77, 830.61, 659.25, 0,
+    ],
+    padRoots: [110.0, 87.31, 146.83, 164.81],
+    padThirdRatio: [1.1892, 1.2599, 1.1892, 1.2599],
+    bassWave: 'sawtooth',
+    leadWave: 'triangle',
+    percMode: 'storm',
+  },
+
+  // 7. Inside game — Complex Plane & Series Sprint (114 BPM cosmic Eb Lydian shimmer)
+  'battle:rift': {
+    stepMs: 263,
+    cutoffHz: 2100,
+    bass: [
+      155.56, 0, 0, 155.56, 233.08, 0, 196.0, 0,
+      130.81, 0, 0, 130.81, 196.0, 0, 155.56, 0,
+      103.83, 0, 0, 103.83, 155.56, 0, 130.81, 0,
+      116.54, 0, 0, 116.54, 174.61, 0, 146.83, 0,
+    ],
+    ostinato: [
+      311.13, 466.16, 622.25, 587.33, 466.16, 392.0, 587.33, 466.16,
+      261.63, 392.0, 587.33, 466.16, 392.0, 311.13, 466.16, 392.0,
+      207.65, 311.13, 466.16, 392.0, 311.13, 261.63, 392.0, 311.13,
+      233.08, 349.23, 523.25, 466.16, 349.23, 293.66, 466.16, 349.23,
+    ],
+    lead: [
+      0, 622.25, 0, 783.99, 698.46, 0, 587.33, 0,
+      0, 587.33, 0, 698.46, 622.25, 0, 466.16, 0,
+      0, 466.16, 0, 622.25, 587.33, 0, 392.0, 0,
+      0, 523.25, 0, 698.46, 587.33, 0, 466.16, 0,
+    ],
+    padRoots: [155.56, 130.81, 103.83, 116.54],
+    padThirdRatio: [1.2599, 1.1892, 1.2599, 1.3348],
+    ostVol: 0.068,
+    bassWave: 'sine',
+    leadWave: 'sine',
+    percMode: 'pulse',
+  },
+
+  // 8. Inside game — Overflow Theorem (108 BPM high-stakes C#m tension waltz/duel)
+  'battle:overflow': {
+    stepMs: 277,
+    cutoffHz: 1750,
+    bass: [
+      138.59, 0, 138.59, 0, 207.65, 0, 138.59, 0,
+      110.0, 0, 110.0, 0, 164.81, 0, 110.0, 0,
+      92.5, 0, 92.5, 0, 138.59, 0, 92.5, 0,
+      103.83, 0, 103.83, 0, 155.56, 0, 130.81, 0,
+    ],
+    ostinato: [
+      277.18, 329.63, 415.3, 554.37, 415.3, 329.63, 277.18, 415.3,
+      220.0, 277.18, 329.63, 440.0, 329.63, 277.18, 220.0, 329.63,
+      185.0, 220.0, 277.18, 369.99, 277.18, 220.0, 185.0, 277.18,
+      207.65, 261.63, 311.13, 415.3, 311.13, 261.63, 246.94, 207.65,
+    ],
+    lead: [
+      554.37, 0, 659.25, 0, 622.25, 0, 554.37, 493.88,
+      440.0, 0, 554.37, 0, 493.88, 0, 440.0, 0,
+      369.99, 0, 440.0, 0, 493.88, 0, 554.37, 0,
+      415.3, 0, 523.25, 0, 622.25, 0, 415.3, 0,
+    ],
+    padRoots: [138.59, 110.0, 92.5, 103.83],
+    padThirdRatio: [1.1892, 1.2599, 1.1892, 1.2599],
+    bassWave: 'triangle',
+    leadWave: 'triangle',
+    percMode: 'pulse',
+  },
+};
+
+function resolveBgmTrack(scene: BgmScene, mood: BgmMood): BgmTrackDef {
+  if (scene === 'menu') {
+    return mood === 'chaos' || mood === 'overflow'
+      ? TRACKS['menu:chaos']
+      : TRACKS['menu:standard'];
+  }
+  const key = `battle:${mood}` as keyof typeof TRACKS;
+  return TRACKS[key] ?? TRACKS['battle:standard'];
+}
+
+function ensureBgmNodes(ctx: AudioContext): { gain: GainNode; filter: BiquadFilterNode } {
+  if (!bgm.filterNode) {
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1850;
+    filter.Q.value = 0.7;
+    bgm.filterNode = filter;
+  }
+  if (!bgm.masterGain) {
+    const gain = ctx.createGain();
+    gain.gain.value = 0.0001;
+    bgm.filterNode.connect(gain);
+    gain.connect(ctx.destination);
+    bgm.masterGain = gain;
+  }
+  if (!bgm.noiseBuffer) {
+    const length = Math.max(1, Math.floor(ctx.sampleRate * 0.07));
+    const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    bgm.noiseBuffer = buf;
+  }
+  return { gain: bgm.masterGain, filter: bgm.filterNode };
+}
+
+function scheduleBgmNote(
+  ctx: AudioContext,
+  dest: AudioNode,
+  freq: number,
+  duration: number,
+  type: OscillatorType,
+  peakVol: number,
+  attackSec = 0.018
+): void {
+  const t0 = ctx.currentTime + 0.02;
+  const osc = ctx.createOscillator();
+  const env = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  env.gain.setValueAtTime(0.0001, t0);
+  env.gain.linearRampToValueAtTime(peakVol, t0 + attackSec);
+  env.gain.exponentialRampToValueAtTime(0.0005, t0 + duration);
+  osc.connect(env);
+  env.connect(dest);
+  osc.onended = () => {
+    try {
+      osc.disconnect();
+      env.disconnect();
+    } catch {
+      // Ignore already-disconnected nodes
+    }
+  };
+  osc.start(t0);
+  osc.stop(t0 + duration + 0.03);
+}
+
+function scheduleSoftKick(ctx: AudioContext, dest: AudioNode, peakVol: number): void {
+  const t0 = ctx.currentTime + 0.02;
+  const osc = ctx.createOscillator();
+  const env = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(118, t0);
+  osc.frequency.exponentialRampToValueAtTime(42, t0 + 0.11);
+  env.gain.setValueAtTime(0.0001, t0);
+  env.gain.linearRampToValueAtTime(peakVol, t0 + 0.008);
+  env.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.14);
+  osc.connect(env);
+  env.connect(dest);
+  osc.onended = () => {
+    try {
+      osc.disconnect();
+      env.disconnect();
+    } catch {
+      // Ignore already-disconnected nodes
+    }
+  };
+  osc.start(t0);
+  osc.stop(t0 + 0.16);
+}
+
+function scheduleNoiseTick(
+  ctx: AudioContext,
+  dest: AudioNode,
+  filterType: BiquadFilterType,
+  freq: number,
+  duration: number,
+  peakVol: number
+): void {
+  if (!bgm.noiseBuffer) return;
+  const t0 = ctx.currentTime + 0.02;
+  const src = ctx.createBufferSource();
+  src.buffer = bgm.noiseBuffer;
+  const flt = ctx.createBiquadFilter();
+  flt.type = filterType;
+  flt.frequency.value = freq;
+  flt.Q.value = 1.8;
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, t0);
+  env.gain.linearRampToValueAtTime(peakVol, t0 + 0.004);
+  env.gain.exponentialRampToValueAtTime(0.0005, t0 + duration);
+  src.connect(flt);
+  flt.connect(env);
+  env.connect(dest);
+  src.onended = () => {
+    try {
+      src.disconnect();
+      flt.disconnect();
+      env.disconnect();
+    } catch {
+      // Ignore already-disconnected nodes
+    }
+  };
+  src.start(t0);
+  src.stop(t0 + duration + 0.015);
+}
+
+function tickBgmStep(): void {
+  if (!bgm.active) return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  if (!sharedCtx || sharedCtx.state !== 'running') return;
+
+  try {
+    const { filter } = ensureBgmNodes(sharedCtx);
+    const track = resolveBgmTrack(bgm.scene, bgm.mood);
+    filter.frequency.setTargetAtTime(track.cutoffHz, sharedCtx.currentTime, 0.16);
+
+    const idx = bgm.step % 32;
+    const barIdx = Math.floor((bgm.step % 64) / 16) % 4;
+    const bassFreq = track.bass[idx];
+    const ostFreq = track.ostinato[idx];
+    const leadFreq = track.lead[idx];
+    const isBattle = bgm.scene === 'battle';
+    const isChaos = bgm.mood === 'chaos';
+
+    if (bassFreq > 0) {
+      scheduleBgmNote(
+        sharedCtx,
+        filter,
+        bassFreq * 0.5,
+        track.bassDurSec ?? (isBattle ? 0.22 : 0.42),
+        track.bassWave,
+        isChaos ? 0.14 : 0.16,
+        0.012
+      );
+    }
+
+    if (ostFreq > 0) {
+      scheduleBgmNote(
+        sharedCtx,
+        filter,
+        ostFreq,
+        track.ostDurSec ?? (isBattle ? 0.16 : 0.42),
+        isBattle ? 'triangle' : 'sine',
+        track.ostVol ?? (isBattle ? 0.072 : 0.075),
+        0.01
+      );
+    }
+
+    if (leadFreq > 0) {
+      scheduleBgmNote(
+        sharedCtx,
+        filter,
+        leadFreq,
+        isBattle ? 0.28 : 0.55,
+        track.leadWave,
+        isBattle ? 0.088 : 0.072,
+        0.02
+      );
+    }
+
+    const padStepMod = track.padStepMod ?? 8;
+    if (idx % padStepMod === 0) {
+      const rootIdx = padStepMod === 4 ? barIdx : Math.floor(idx / 8) % 4;
+      const root = track.padRoots[rootIdx];
+      const thirdRatio = track.padThirdRatio[rootIdx];
+      const padDur = track.padDurSec ?? (track.stepMs * 7.5) / 1000;
+      if (thirdRatio === 0) {
+        // Legacy Chaos pad voicing: triangle root + sine fifth
+        scheduleBgmNote(sharedCtx, filter, root, padDur, 'triangle', 0.085, 0.02);
+        scheduleBgmNote(sharedCtx, filter, root * 1.5, padDur, 'sine', 0.055, 0.02);
+      } else {
+        scheduleBgmNote(sharedCtx, filter, root, padDur, 'sine', 0.068, 0.08);
+        scheduleBgmNote(sharedCtx, filter, root * thirdRatio, padDur, 'sine', 0.042, 0.1);
+        scheduleBgmNote(sharedCtx, filter, root * 1.5, padDur, 'triangle', 0.036, 0.1);
+      }
+    }
+
+    // Subtle tactical/storm percussion cues
+    if (track.percMode === 'pulse' && idx % 4 === 0) {
+      scheduleSoftKick(sharedCtx, filter, 0.12);
+    } else if (track.percMode === 'tactical') {
+      if (idx % 4 === 0) {
+        scheduleSoftKick(sharedCtx, filter, 0.14);
+      }
+      if (idx % 4 === 2) {
+        scheduleNoiseTick(sharedCtx, filter, 'bandpass', 1800, 0.04, 0.055);
+      } else if (idx % 2 === 1) {
+        // Chess-clock tick
+        scheduleNoiseTick(sharedCtx, filter, 'highpass', 4800, 0.025, 0.032);
+      }
+    } else if (track.percMode === 'storm') {
+      if (idx % 4 === 0 || idx % 8 === 6) {
+        scheduleSoftKick(sharedCtx, filter, 0.17);
+      }
+      if (idx % 4 === 2) {
+        scheduleNoiseTick(sharedCtx, filter, 'bandpass', 1550, 0.055, 0.078);
+      } else {
+        scheduleNoiseTick(sharedCtx, filter, 'highpass', 4600, 0.03, 0.042);
+      }
+    }
+
+    bgm.step = (bgm.step + 1) % 64;
+  } catch {
+    // Ignore transient Web Audio errors
+  }
+}
+
+function restartBgmTimer(): void {
+  if (bgm.timerId !== null) {
+    window.clearInterval(bgm.timerId);
+    bgm.timerId = null;
+  }
+  if (!bgm.active || typeof window === 'undefined') return;
+  const track = resolveBgmTrack(bgm.scene, bgm.mood);
+  bgm.timerId = window.setInterval(tickBgmStep, track.stepMs);
+}
+
+function tryResumeAndFadeIn(): void {
+  if (!bgm.active) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  const { gain } = ensureBgmNodes(ctx);
+  if (ctx.state === 'running') {
+    gain.gain.setTargetAtTime(0.32, ctx.currentTime, 0.24);
+  } else {
+    void ctx
+      .resume()
+      .then(() => {
+        if (bgm.active && bgm.masterGain && sharedCtx) {
+          bgm.masterGain.gain.setTargetAtTime(0.32, sharedCtx.currentTime, 0.24);
+        }
+      })
+      .catch(() => {
+        // Autoplay still locked until user gesture
+      });
+  }
+}
+
+function ensureLifecycleListeners(): void {
+  if (typeof window === 'undefined') return;
+  if (!bgm.unlockBound) {
+    bgm.unlockBound = true;
+    const onGesture = () => {
+      if (bgm.active) tryResumeAndFadeIn();
+    };
+    window.addEventListener('pointerdown', onGesture, { passive: true });
+    window.addEventListener('keydown', onGesture, { passive: true });
+  }
+  if (!bgm.visibilityBound && typeof document !== 'undefined') {
+    bgm.visibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (!sharedCtx || !bgm.masterGain) return;
+      if (document.hidden) {
+        bgm.masterGain.gain.setTargetAtTime(0.0001, sharedCtx.currentTime, 0.08);
+      } else if (bgm.active) {
+        tryResumeAndFadeIn();
+      }
+    });
+  }
+}
+
+export function syncBgmState(
+  enabled: boolean,
+  mood: BgmMood,
+  scene: BgmScene = 'menu'
+): void {
+  if (typeof window === 'undefined') return;
+  ensureLifecycleListeners();
+
+  const trackChanged = bgm.mood !== mood || bgm.scene !== scene;
+  bgm.mood = mood;
+  bgm.scene = scene;
+
+  if (!enabled) {
+    bgm.active = false;
+    if (bgm.timerId !== null) {
+      window.clearInterval(bgm.timerId);
+      bgm.timerId = null;
+    }
+    if (sharedCtx && bgm.masterGain) {
+      bgm.masterGain.gain.setTargetAtTime(0.0001, sharedCtx.currentTime, 0.12);
+    }
+    return;
+  }
+
+  const wasActive = bgm.active;
+  bgm.active = true;
+  if (!wasActive || trackChanged) {
+    bgm.step = 0;
+    restartBgmTimer();
+  }
+  tryResumeAndFadeIn();
+}
+
 

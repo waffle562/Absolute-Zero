@@ -37,6 +37,12 @@ import {
   resolveChaosTrigger,
   rollNonZeroInt,
 } from '../game/chaos.ts';
+import {
+  buildStartValueForRuleset,
+  isValidRuleset,
+  RULESETS,
+  type RulesetId,
+} from '../game/rulesets.ts';
 import { distanceToZero, formatValue, isZero, valFromInt } from '../game/mathEngine.ts';
 
 interface ServerSeat {
@@ -68,11 +74,13 @@ interface ServerGameState {
   winSubtitle: string;
   initialDistances: ReplayPlayerDistance[];
   replayHistory: ReplayEntry[];
+  ruleset: RulesetId;
   chaos: boolean;
   chaosSeed: number;
   chaosCountdown: number;
   pendingChaosEvent: ChaosTrigger | null;
   lastChaosEvent: { kind: ChaosEventKind; turnNumber: number } | null;
+  turnTimerEndsAt: number | null;
 }
 
 interface ServerRoom {
@@ -80,9 +88,11 @@ interface ServerRoom {
   phase: 'lobby' | 'playing';
   seats: ServerSeat[];
   sharedChat: LanSharedChatItem[];
+  ruleset: RulesetId;
   chaos: boolean;
   game: ServerGameState | null;
   aiTimer: ReturnType<typeof setTimeout> | null;
+  turnTimer: ReturnType<typeof setTimeout> | null;
   lastActivity: number;
 }
 
@@ -172,6 +182,7 @@ export class LanRoomManager {
       for (const [code, room] of this.rooms.entries()) {
         if (now - room.lastActivity > ROOM_IDLE_TTL_MS) {
           this.clearAiTimer(room);
+          this.clearTurnTimer(room);
           this.rooms.delete(code);
         }
       }
@@ -229,6 +240,7 @@ export class LanRoomManager {
     if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
     for (const room of this.rooms.values()) {
       this.clearAiTimer(room);
+      this.clearTurnTimer(room);
     }
     this.wss?.close();
   }
@@ -259,9 +271,11 @@ export class LanRoomManager {
         },
       ],
       sharedChat: [],
+      ruleset: 'standard',
       chaos: false,
       game: null,
       aiTimer: null,
+      turnTimer: null,
       lastActivity: Date.now(),
     };
 
@@ -343,6 +357,13 @@ export class LanRoomManager {
     }
   }
 
+  private clearTurnTimer(room: ServerRoom): void {
+    if (room.turnTimer) {
+      clearTimeout(room.turnTimer);
+      room.turnTimer = null;
+    }
+  }
+
   private sendJson(ws: WebSocket | null, payload: unknown): void {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     ws.send(JSON.stringify(payload));
@@ -412,10 +433,12 @@ export class LanRoomManager {
         winSubtitle: g.winSubtitle,
         initialDistances: g.gameOver ? g.initialDistances : undefined,
         replayHistory: g.gameOver ? g.replayHistory : undefined,
+        ruleset: g.ruleset,
         chaos: g.chaos,
         chaosCountdown: g.chaosCountdown,
         lastChaosEvent: g.lastChaosEvent,
         playsRemaining: g.playsRemaining,
+        turnTimerEndsAt: g.turnTimerEndsAt,
       };
     }
 
@@ -427,6 +450,7 @@ export class LanRoomManager {
       seats,
       lanUrls: getLanUrls(this.port, room.code),
       sharedChat: room.sharedChat,
+      ruleset: room.ruleset,
       chaos: room.chaos,
       game: gameSnapshot,
     };
@@ -499,9 +523,11 @@ export class LanRoomManager {
           this.sendError(ws, 'Room already has 6 players.');
           return;
         }
-        const cpuNum = room.seats.filter((s) => s.isCPU).length + 1;
+        const cpuNum = room.seats.filter((s) => s.isCPU).length;
+        const cpuPersonas = ['Ada Vector', 'Gauss Prime', 'Euler Spark', 'Noether Guard', 'Hypatia Star', 'Pythagoras Jr.'];
+        const chosenPersona = cpuPersonas[cpuNum % cpuPersonas.length];
         const cpuName = makeUniqueName(
-          `CPU ${cpuNum}`,
+          chosenPersona,
           room.seats.map((s) => s.name)
         );
         room.seats.push({
@@ -535,7 +561,18 @@ export class LanRoomManager {
       case 'room:setChaos':
       case 'room:setChaotic': {
         if (!seat.isHost || room.phase !== 'lobby') return;
-        room.chaos = Boolean(msg.chaos ?? msg.chaoticMode);
+        const enabled = Boolean(msg.chaos ?? msg.chaoticMode);
+        room.chaos = enabled;
+        room.ruleset = enabled ? 'chaos' : 'standard';
+        this.broadcastRoom(room);
+        break;
+      }
+
+      case 'room:setRuleset': {
+        if (!seat.isHost || room.phase !== 'lobby') return;
+        if (!isValidRuleset(msg.ruleset)) return;
+        room.ruleset = msg.ruleset;
+        room.chaos = msg.ruleset === 'chaos';
         this.broadcastRoom(room);
         break;
       }
@@ -591,6 +628,7 @@ export class LanRoomManager {
       case 'game:returnLobby': {
         if (!seat.isHost || room.phase !== 'playing') return;
         this.clearAiTimer(room);
+        this.clearTurnTimer(room);
         room.phase = 'lobby';
         room.game = null;
         this.broadcastRoom(room);
@@ -686,6 +724,7 @@ export class LanRoomManager {
     const hasRemainingHumans = room.seats.some((s) => !s.isCPU);
     if (!hasRemainingHumans) {
       this.clearAiTimer(room);
+      this.clearTurnTimer(room);
       this.rooms.delete(room.code);
       return;
     }
@@ -695,10 +734,13 @@ export class LanRoomManager {
 
   private startMatch(room: ServerRoom): void {
     this.clearAiTimer(room);
+    this.clearTurnTimer(room);
     const count = room.seats.length;
-    const chaos = room.chaos;
-    const deck = buildDeck(count, chaos);
-    const startVal = valFromInt(randStartTarget(chaos));
+    const ruleset = room.ruleset ?? (room.chaos ? 'chaos' : 'standard');
+    const ruleMeta = RULESETS[ruleset];
+    const chaos = ruleset === 'chaos';
+    const deck = buildDeck(count, ruleset);
+    const startVal = buildStartValueForRuleset(ruleset, (min, span) => min + crypto.randomInt(0, span));
     const chaosSeed = randomChaosSeed();
 
     const players: PlayerState[] = room.seats.map((seat, idx) => ({
@@ -706,7 +748,7 @@ export class LanRoomManager {
       name: seat.name,
       isCPU: seat.isCPU,
       value: startVal,
-      hand: deck.splice(0, 5),
+      hand: deck.splice(0, ruleMeta.startingHandSize),
       sealedCards: [],
       integralActive: false,
       limitActive: false,
@@ -726,12 +768,10 @@ export class LanRoomManager {
       isDraw: false,
       turnIdx: 0,
       turnNumber: 1,
-      playsRemaining: 1,
+      playsRemaining: ruleMeta.playsPerTurn,
       drawPile: deck,
       discardPile: [],
-      lastLog: chaos
-        ? `Chaos Mode LAN Match started (${count} players)! Everyone starts at ${formatValue(startVal)} — random Chaos turn every 2 turns & 11 Chaos cards!`
-        : `LAN Match started (${count} players)! Everyone starts at ${formatValue(startVal)}. Reach 0 to stay safe—last to zero loses!`,
+      lastLog: `${ruleMeta.name} LAN Match started (${count} players)! Everyone starts at ${formatValue(startVal)}. ${ruleMeta.tagline}.`,
       lastPlay: null,
       playSeq: 0,
       gameOver: false,
@@ -740,13 +780,16 @@ export class LanRoomManager {
       winSubtitle: '',
       initialDistances: snapshotDistances(players),
       replayHistory: [],
+      ruleset,
       chaos,
       chaosSeed,
       chaosCountdown: nextChaosCountdown(makeChaosRng(chaosSeed, 0)),
       pendingChaosEvent: null,
       lastChaosEvent: null,
+      turnTimerEndsAt: null,
     };
     room.lastActivity = Date.now();
+    this.scheduleTurnTimerIfNeeded(room);
     this.broadcastRoom(room);
     this.scheduleCpuIfNeeded(room);
   }
@@ -775,12 +818,14 @@ export class LanRoomManager {
     }
 
     const card = active.hand[cIdx];
+    const ruleMeta = RULESETS[game.ruleset ?? (game.chaos ? 'chaos' : 'standard')];
     const actions: ActionOption[] = getCardActionsForTarget(
       card.id,
       active,
       target,
       targetIdx === actedIdx,
-      game.chaos
+      game.chaos,
+      ruleMeta.derivMaxDist
     );
     const action = actions[actionIdx];
     if (!action || !action.legal || !action.nextVal) {
@@ -1065,6 +1110,9 @@ export class LanRoomManager {
   ): void {
     const game = room.game;
     if (!game) return;
+    this.clearTurnTimer(room);
+    game.turnTimerEndsAt = null;
+    const ruleMeta = RULESETS[game.ruleset ?? (game.chaos ? 'chaos' : 'standard')];
     let nextLog = initialLog;
 
     for (let i = 0; i < game.players.length; i++) {
@@ -1121,6 +1169,7 @@ export class LanRoomManager {
 
     // Trigger 2-player Last Chance Turn when player who went first hits 0 on their own turn
     if (
+      ruleMeta.hasLastChance &&
       game.players.length === 2 &&
       !game.lastChanceActive &&
       actedIdx === game.firstPlayerIdx &&
@@ -1176,6 +1225,7 @@ export class LanRoomManager {
     ) {
       game.turnIdx = actedIdx;
       game.lastLog = `${nextLog} (${actedMid.name} has ${game.playsRemaining} card play left!)`;
+      this.scheduleTurnTimerIfNeeded(room);
       this.broadcastRoom(room);
       this.scheduleCpuIfNeeded(room);
       return;
@@ -1228,8 +1278,16 @@ export class LanRoomManager {
         actedPlayer.skipNextTurn = true;
         nextLog += ` ${actedPlayer.name} has no cards left — drew ${pulled.drawn.length} cards and skips their next turn!`;
       } else {
-        const drawn = game.drawPile.pop();
-        if (drawn) actedPlayer.hand.push(drawn);
+        const drawRng = makeChaosRng(game.chaosSeed, game.turnNumber, actedIdx, 79);
+        const pulled = pullCardsFromPiles(
+          game.drawPile,
+          game.discardPile,
+          ruleMeta.drawPerTurn,
+          drawRng
+        );
+        game.drawPile = pulled.drawPile;
+        game.discardPile = pulled.discardPile;
+        actedPlayer.hand.push(...pulled.drawn);
       }
     }
 
@@ -1319,19 +1377,59 @@ export class LanRoomManager {
       nextTurnIdx = (nextTurnIdx + 1) % game.players.length;
     }
 
-    let nextPlaysRemaining = 1;
+    let nextPlaysRemaining = ruleMeta.playsPerTurn;
     if (game.players[nextTurnIdx]?.doubleTurnNext) {
       game.players[nextTurnIdx].doubleTurnNext = false;
-      nextPlaysRemaining = 2;
-      nextLog += ` ${game.players[nextTurnIdx].name} activates Double Turn (2 plays)!`;
+      nextPlaysRemaining += 1;
+      nextLog += ` ${game.players[nextTurnIdx].name} activates Double Turn (+1 play)!`;
     }
 
     game.turnIdx = nextTurnIdx;
     game.turnNumber += 1;
     game.playsRemaining = nextPlaysRemaining;
     game.lastLog = nextLog;
+    this.scheduleTurnTimerIfNeeded(room);
     this.broadcastRoom(room);
     this.scheduleCpuIfNeeded(room);
+  }
+
+  private scheduleTurnTimerIfNeeded(room: ServerRoom): void {
+    this.clearTurnTimer(room);
+    const game = room.game;
+    if (!game || game.gameOver || room.phase !== 'playing') {
+      if (game) game.turnTimerEndsAt = null;
+      return;
+    }
+    const ruleMeta = RULESETS[game.ruleset ?? (game.chaos ? 'chaos' : 'standard')];
+    const active = game.players[game.turnIdx];
+    if (!ruleMeta.turnTimerSec || !active || active.isCPU || active.finished || active.hand.length === 0) {
+      game.turnTimerEndsAt = null;
+      return;
+    }
+    const fxPadMs = game.lastPlay?.kind === 'play' ? 4500 : 0;
+    const waitMs = ruleMeta.turnTimerSec * 1000 + fxPadMs;
+    game.turnTimerEndsAt = Date.now() + waitMs;
+    const expectedTurn = game.turnNumber;
+    const expectedIdx = game.turnIdx;
+    room.turnTimer = setTimeout(() => {
+      room.turnTimer = null;
+      const cur = room.game;
+      if (!cur || cur.gameOver || room.phase !== 'playing') return;
+      if (cur.turnNumber !== expectedTurn || cur.turnIdx !== expectedIdx) return;
+      const p = cur.players[cur.turnIdx];
+      if (!p || p.isCPU || p.finished || p.hand.length === 0) return;
+      const randCard = p.hand[crypto.randomInt(0, p.hand.length)];
+      this.handleDiscardPass(
+        room,
+        p.idx,
+        randCard.uid,
+        null
+      );
+      if (room.game) {
+        room.game.lastLog = `⏱ Time's up! ${room.game.lastLog}`;
+        this.broadcastRoom(room);
+      }
+    }, waitMs);
   }
 
   private scheduleCpuIfNeeded(room: ServerRoom): void {
@@ -1341,6 +1439,7 @@ export class LanRoomManager {
     const active = game.players[game.turnIdx];
     if (!active || !active.isCPU || active.finished) return;
 
+    const ruleMeta = RULESETS[game.ruleset ?? (game.chaos ? 'chaos' : 'standard')];
     const delayMs = game.lastPlay?.kind === 'play' ? 4700 : 650;
     room.aiTimer = setTimeout(() => {
       room.aiTimer = null;
@@ -1349,7 +1448,7 @@ export class LanRoomManager {
       const cpu = cur.players[cur.turnIdx];
       if (!cpu || !cpu.isCPU || cpu.finished) return;
 
-      const decision = chooseCpuMove(cpu, cur.players, 'normal', cur.chaos);
+      const decision = chooseCpuMove(cpu, cur.players, 'normal', cur.chaos, ruleMeta.derivMaxDist);
       if (decision.kind === 'discard' && decision.cardUid !== undefined) {
         this.handleDiscardPass(room, cpu.idx, decision.cardUid, null);
         return;
@@ -1366,7 +1465,8 @@ export class LanRoomManager {
           cpu,
           target,
           decision.targetIdx === cpu.idx,
-          cur.chaos
+          cur.chaos,
+          ruleMeta.derivMaxDist
         );
         const actionIdx = actions.findIndex(
           (a) => a.legal && a.label === decision.action?.label && a.desc === decision.action?.desc

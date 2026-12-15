@@ -68,12 +68,16 @@ export default function MatchReplayModal({
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-black/85 flex items-center justify-center p-4 sm:p-5"
+      onClick={onClose}
+      className="fixed inset-0 z-[60] bg-black/85 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="Match Replay"
     >
-      <div className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl bg-[#0d3528] border border-white/20 p-5 sm:p-6 shadow-2xl">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl bg-[#0d3528] border border-white/20 p-5 sm:p-6 shadow-2xl animate-panel-in"
+      >
         <div className="flex items-center justify-between gap-3 mb-4 shrink-0">
           <div>
             <h2 className="font-display text-2xl font-bold text-white">Match Replay</h2>
@@ -85,7 +89,7 @@ export default function MatchReplayModal({
             type="button"
             onClick={onClose}
             aria-label="Close replay"
-            className="p-2 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 active:scale-[0.97]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -267,7 +271,7 @@ export default function MatchReplayModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm"
+            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm active:scale-[0.98]"
           >
             Close Replay
           </button>

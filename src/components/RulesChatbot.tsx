@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronDown, ChevronUp, RotateCcw, Send, Share2, Users, X } from 'lucide-react';
 import { GameFormat } from '../game/cards';
 import { LanSharedChatItem } from '../game/lanTypes';
-import { answerRulesFallback, FAQ_ITEMS } from '../game/rulesKnowledge';
+import { answerRulesFallback, FAQ_ITEMS, OUT_OF_SCOPE_NOTICE } from '../game/rulesKnowledge';
 
 interface ChatMessage {
   id: number;
@@ -203,13 +203,19 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
   const sharedCount = lanRoom?.sharedChat.length ?? 0;
 
   return (
-    <aside
-      role="dialog"
-      aria-label="Rules and Math Tutor"
-      className="fixed inset-x-2 bottom-2 sm:inset-auto sm:bottom-4 sm:right-4 z-[60] sm:w-[440px] h-[min(600px,calc(100dvh-1.25rem))] rounded-2xl bg-[#0a291f] border border-white/20 shadow-2xl flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]"
-    >
+    <>
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className="fixed inset-0 z-[58] bg-black/55 backdrop-blur-[2px] sm:bg-black/25"
+      />
+      <aside
+        role="dialog"
+        aria-label="Rules and Math Tutor"
+        className="fixed inset-x-2 bottom-2 sm:inset-auto sm:bottom-4 sm:right-4 z-[60] sm:w-[460px] md:w-[500px] h-[min(640px,calc(100dvh-1.25rem))] rounded-2xl bg-[#0a291f]/95 backdrop-blur-md border border-white/20 shadow-[0_24px_60px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] animate-panel-in"
+      >
       {/* Header */}
-      <div className="px-4 py-3 bg-[#071f17] border-b border-white/15 flex items-center justify-between gap-2">
+      <div className="px-4 py-2.5 bg-[#071f17] border-b border-white/15 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <BookOpen className="w-4 h-4 text-amber-400 shrink-0" />
           <div className="min-w-0">
@@ -223,19 +229,19 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           {activeTab === 'personal' && messages.length > 0 && (
             <>
               <button
                 type="button"
                 onClick={() => setShowFaqDrawer((s) => !s)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1 ${
+                className={`min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1 ${
                   showFaqDrawer
                     ? 'bg-amber-500/20 border-amber-400 text-amber-200'
                     : 'bg-white/10 border-white/15 text-slate-200 hover:bg-white/15'
                 }`}
               >
-                FAQ
+                <span>FAQ</span>
                 {showFaqDrawer ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </button>
               <button
@@ -247,7 +253,7 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
                 }}
                 title="Clear conversation"
                 aria-label="Clear conversation"
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
+                className="min-w-[44px] min-h-[44px] rounded-xl text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
@@ -257,7 +263,7 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
             type="button"
             onClick={onClose}
             aria-label="Close Rules Tutor"
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
+            className="min-w-[44px] min-h-[44px] rounded-xl text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center"
           >
             <X className="w-4 h-4" />
           </button>
@@ -270,7 +276,7 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
           <button
             type="button"
             onClick={() => setActiveTab('personal')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold transition-all active:scale-[0.98] ${
               activeTab === 'personal'
                 ? 'bg-amber-500 text-slate-950'
                 : 'bg-white/10 text-slate-200 hover:bg-white/15'
@@ -281,7 +287,7 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
           <button
             type="button"
             onClick={() => setActiveTab('room')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
+            className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] ${
               activeTab === 'room'
                 ? 'bg-amber-500 text-slate-950'
                 : 'bg-white/10 text-slate-200 hover:bg-white/15'
@@ -293,17 +299,21 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
         </div>
       )}
 
-      {/* Collapsible FAQ Drawer when conversation is active (starter questions only) */}
+      {/* Collapsible FAQ Drawer when conversation is active */}
       {activeTab === 'personal' && messages.length > 0 && showFaqDrawer && (
-        <div className="max-h-56 overflow-y-auto px-4 py-3 bg-[#082219] border-b border-white/15 space-y-2">
+        <div className="max-h-64 overflow-y-auto px-4 py-3 bg-[#082219] border-b border-white/15 space-y-2">
           <div className="text-xs font-semibold text-amber-300">Frequently Asked Questions</div>
+          <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 px-3 py-2.5 text-[11px] leading-relaxed text-amber-100/95">
+            <strong className="text-amber-200 block mb-0.5">Questions Outside Chatbot Scope</strong>
+            {OUT_OF_SCOPE_NOTICE}
+          </div>
           {FAQ_ITEMS.map((item) => (
             <button
               key={item.id}
               type="button"
               disabled={loading}
               onClick={() => void sendQuestion(item.question)}
-              className="w-full text-left px-3 py-2 rounded-lg bg-[#0d3528] hover:bg-[#114534] border border-white/15 text-xs font-bold text-amber-100 transition-colors"
+              className="w-full min-h-[44px] text-left px-3.5 py-2.5 rounded-xl bg-[#0d3528] hover:bg-[#114534] active:scale-[0.99] border border-white/15 text-xs font-bold text-amber-100 transition-all"
             >
               {item.question}
             </button>
@@ -363,13 +373,13 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
               onChange={(e) => setInput(e.target.value)}
               placeholder={`Ask & share with Room ${lanRoom.code}…`}
               maxLength={300}
-              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-400"
+              className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-black/35 border border-white/15 text-base sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-400"
             />
             <button
               type="submit"
               disabled={loading || !input.trim()}
               aria-label="Ask and share with room"
-              className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-sm inline-flex items-center gap-1.5 shrink-0"
+              className="min-w-[44px] min-h-[44px] px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.96] disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-1.5 shrink-0 transition-all"
             >
               <Send className="w-4 h-4" />
             </button>
@@ -382,10 +392,14 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
             {messages.length === 0 ? (
               <div className="space-y-3">
                 <div className="rounded-xl bg-white/5 border border-white/10 p-3.5 text-sm text-slate-200 leading-relaxed">
-                  Ask me anything about <strong className="text-white">Absolute Zero</strong>—including every card type
-                  (Numbers, Operations, Functions, Calculus, Complex, and Specials) across all modes, curses like{' '}
-                  <strong className="text-white">∫</strong> and <strong className="text-white">Δ</strong>, or strategy
-                  tips.
+                  Ask me anything about <strong className="text-white">| Zero |</strong>—including every card type
+                  (Numbers, Operations, Functions, Calculus, Complex, Chaos, and Specials), curses like{' '}
+                  <strong className="text-white">∫</strong> and <strong className="text-white">Δ</strong>, or match
+                  strategy.
+                </div>
+                <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 p-3 text-xs leading-relaxed text-amber-100/95">
+                  <strong className="text-amber-200 block mb-0.5">Questions Outside Chatbot Scope</strong>
+                  {OUT_OF_SCOPE_NOTICE}
                 </div>
                 <div className="space-y-2">
                   <span className="block text-xs font-semibold text-slate-300">
@@ -397,7 +411,7 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
                       type="button"
                       disabled={loading}
                       onClick={() => void sendQuestion(item.question)}
-                      className="w-full text-left rounded-xl bg-[#0d3528]/85 hover:bg-[#124837] border border-white/15 px-3.5 py-2.5 text-xs font-bold text-amber-100 transition-colors"
+                      className="w-full min-h-[44px] text-left rounded-xl bg-[#0d3528]/90 hover:bg-[#124837] active:scale-[0.99] border border-white/15 px-3.5 py-2.5 text-xs font-bold text-amber-100 transition-all"
                     >
                       {item.question}
                     </button>
@@ -469,7 +483,7 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
                               key={fq}
                               type="button"
                               onClick={() => void sendQuestion(fq)}
-                              className="text-left px-3 py-1.5 rounded-lg bg-[#0d3528] hover:bg-[#124837] border border-amber-400/35 text-xs font-semibold text-amber-100 transition-colors"
+                              className="min-h-[44px] text-left px-3.5 py-2 rounded-xl bg-[#0d3528] hover:bg-[#124837] active:scale-[0.98] border border-amber-400/35 text-xs font-semibold text-amber-100 transition-all"
                             >
                               ↳ {fq}
                             </button>
@@ -505,19 +519,20 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask about ln, sin/cos, ⌊x⌋, ∫ (+e), d/dx…"
               maxLength={600}
-              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/30 border border-white/15 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-400"
+              className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-black/35 border border-white/15 text-base sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-400"
             />
             <button
               type="submit"
               disabled={loading || !input.trim()}
               aria-label="Send question"
-              className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-sm inline-flex items-center gap-1.5 shrink-0"
+              className="min-w-[44px] min-h-[44px] px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.96] disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-1.5 shrink-0 transition-all"
             >
               <Send className="w-4 h-4" />
             </button>
           </form>
         </>
       )}
-    </aside>
+      </aside>
+    </>
   );
 }
