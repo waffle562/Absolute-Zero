@@ -12,18 +12,19 @@ import { getMultiCpuCharacter } from '../game/characters';
 import { LanRoomView } from '../game/lanTypes';
 import { distanceToZero, formatApprox, formatValue } from '../game/mathEngine';
 import { RULESETS, RULESET_LIST, type RulesetId } from '../game/rulesets';
-import { playDuelCardFx, speakCardAction } from '../game/soundFx';
+import { playDuelCardFx, playTone, speakCardAction } from '../game/soundFx';
 import { CharacterAvatar } from './CharacterAvatar';
+import { type ChaosEventNotice, ChaosEventWindow } from './ChaosEventWindow';
 import {
   CardActivationOverlay,
   CardPlayEvent,
   DuelCard,
   FxSpeed,
   getFxDurationMs,
+  getHandGridClass,
   isPlayerAffectedByEvent,
   TargetImpactBadge,
 } from './CardPlayEffects';
-import { SharedAppNotice } from './SharedAppNotice';
 
 const MatchReplayModal = lazy(() => import('./MatchReplayModal'));
 
@@ -68,13 +69,15 @@ export default function LanTable({
   onLeave,
   onCardClickTone,
 }: LanTableProps) {
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [verifiedSharedOrigin, setVerifiedSharedOrigin] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [activeFx, setActiveFx] = useState<CardPlayEvent | null>(null);
   const [showReplay, setShowReplay] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [chaosNotice, setChaosNotice] = useState<ChaosEventNotice | null>(null);
   const lastSeenPlayUidRef = useRef<number>(0);
+  const lastSeenChaosKeyRef = useRef<string | null>(null);
   const fxTimerRef = useRef<number | null>(null);
+  const chaosTimerRef = useRef<number | null>(null);
   const fxDurationMs = getFxDurationMs(fxSpeed);
 
   const activeTurnDeadline = room.game?.turnTimerEndsAt ?? null;
@@ -129,7 +132,7 @@ export default function LanTable({
       hitZero: lp.hitZero,
     });
 
-    speakCardAction(soundEnabled && voiceEnabled, {
+    speakCardAction(voiceEnabled, {
       kind: lp.kind,
       cardId: lp.cardId,
       actionDesc: lp.actionDesc,
@@ -150,28 +153,48 @@ export default function LanTable({
     }
   }, [fxDurationMs, room.game?.lastPlay, soundEnabled, voiceEnabled]);
 
+  const dismissChaosNotice = useCallback(() => {
+    if (chaosTimerRef.current !== null) {
+      window.clearTimeout(chaosTimerRef.current);
+      chaosTimerRef.current = null;
+    }
+    setChaosNotice(null);
+  }, []);
+
+  useEffect(() => {
+    const lce = room.game?.lastChaosEvent;
+    if (room.phase !== 'playing' || !room.game || !lce) {
+      if (!lce) lastSeenChaosKeyRef.current = null;
+      dismissChaosNotice();
+      return;
+    }
+    if (room.game.gameOver || activeFx !== null) return;
+    const key = `${lce.turnNumber}:${lce.kind}`;
+    if (key === lastSeenChaosKeyRef.current) return;
+    lastSeenChaosKeyRef.current = key;
+    setChaosNotice(lce);
+    playTone(soundEnabled, 220, 0.16, 'sawtooth', 0.055);
+    if (chaosTimerRef.current !== null) window.clearTimeout(chaosTimerRef.current);
+    chaosTimerRef.current = window.setTimeout(() => {
+      setChaosNotice(null);
+      chaosTimerRef.current = null;
+    }, 4000);
+  }, [activeFx, dismissChaosNotice, room.game, room.phase, soundEnabled]);
+
   useEffect(() => {
     return () => {
       if (fxTimerRef.current !== null) window.clearTimeout(fxTimerRef.current);
+      if (chaosTimerRef.current !== null) window.clearTimeout(chaosTimerRef.current);
     };
   }, []);
 
-  const host = window.location.hostname;
-  const isPrivateDevPreview = host.startsWith('ais-dev-');
-  const isLoopback = host === 'localhost' || host === '127.0.0.1';
   const showLocalLanUrls = isLocalLanHost() && room.lanUrls.length > 0;
-  const inviteUrl =
-    isPrivateDevPreview && verifiedSharedOrigin
-      ? `${verifiedSharedOrigin}/?room=${room.code}`
-      : isLoopback && room.lanUrls.length > 0
-      ? room.lanUrls[0]
-      : `${window.location.origin}/?room=${room.code}`;
 
-  const copyInvite = async () => {
+  const copyRoomCode = async () => {
     try {
-      await navigator.clipboard.writeText(inviteUrl);
-      setCopiedLink(true);
-      window.setTimeout(() => setCopiedLink(false), 2000);
+      await navigator.clipboard.writeText(room.code);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 2000);
     } catch {
       // Fallback ignored if clipboard blocked
     }
@@ -203,23 +226,22 @@ export default function LanTable({
             </button>
           </div>
 
-          {/* Shareable Link Box */}
+          {/* Room Code Box */}
           <div className="rounded-xl bg-black/30 border border-white/15 p-4 space-y-2.5">
-            <SharedAppNotice roomCode={room.code} onLiveUrlDetected={setVerifiedSharedOrigin} />
             <span className="block text-xs font-semibold text-slate-300">
-              Share this link or Room Code with players on the same Wi-Fi
+              Share this Room Code with players on the same Wi-Fi
             </span>
             <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-              <div className="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-black/40 border border-white/10 font-mono-num text-xs sm:text-sm text-amber-100 truncate">
-                {inviteUrl}
+              <div className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/10 font-mono-num text-base sm:text-lg font-extrabold tracking-widest text-amber-300">
+                {room.code}
               </div>
               <button
                 type="button"
-                onClick={() => void copyInvite()}
+                onClick={() => void copyRoomCode()}
                 className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-bold text-xs inline-flex items-center gap-1.5 shrink-0 transition-all"
               >
-                {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedLink ? 'Copied!' : 'Copy Link'}</span>
+                {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedCode ? 'Copied!' : 'Copy Code'}</span>
               </button>
             </div>
             {showLocalLanUrls && (
@@ -320,7 +342,7 @@ export default function LanTable({
                     )}
                   </div>
                   {room.isHost && (
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                       {RULESET_LIST.map((r) => {
                         const active = lobbyRuleset === r.id;
                         const activeCls =
@@ -330,8 +352,6 @@ export default function LanTable({
                             ? 'bg-sky-500 text-slate-950 border-sky-400'
                             : r.id === 'overdrive'
                             ? 'bg-violet-500 text-white border-violet-400'
-                            : r.id === 'rift'
-                            ? 'bg-fuchsia-500 text-white border-fuchsia-400'
                             : 'bg-amber-500 text-slate-950 border-amber-400';
                         return (
                           <button
@@ -448,27 +468,27 @@ export default function LanTable({
   );
 
   return (
-    <main className="relative z-10 flex-1 w-full max-w-[1180px] mx-auto px-2.5 sm:px-6 py-2 sm:py-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2 sm:gap-3">
+    <main className="relative z-10 flex-1 min-h-0 overflow-y-auto sm:overflow-visible w-full max-w-[1180px] mx-auto px-2 sm:px-6 py-1.5 sm:py-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col justify-between sm:justify-start gap-1.5 sm:gap-3">
       {/* Room Header Strip */}
-      <div className="flex items-center justify-between gap-3 flex-wrap px-0.5">
-        <div className="text-xs font-semibold text-slate-300 inline-flex items-center gap-2 flex-wrap">
+      <div className="flex items-center justify-between gap-2 flex-wrap px-0.5 shrink-0">
+        <div className="text-[11px] sm:text-xs font-semibold text-slate-300 inline-flex items-center gap-1.5 sm:gap-2 flex-wrap">
           <Wifi className="w-3.5 h-3.5 text-amber-400 shrink-0" />
           <span>
             Room <strong className="font-mono-num text-amber-300">{room.code}</strong> ·{' '}
-            {wsConnected ? 'Live Sync' : 'Reconnecting…'}
+            {wsConnected ? 'Live' : 'Reconnecting…'}
           </span>
           {activeRuleset !== 'standard' && (
-            <span className="inline-flex items-center gap-1 text-amber-300 text-xs font-bold">
+            <span className="inline-flex items-center gap-1 text-amber-300 text-[11px] sm:text-xs font-bold">
               <span aria-hidden="true">·</span>
               {activeRuleset === 'chaos' && <Flame className="w-3.5 h-3.5 text-red-400" />}
               <span className={activeRuleset === 'chaos' ? 'text-red-300' : 'text-amber-300'}>
-                {ruleMeta.name}
+                {ruleMeta.shortName}
               </span>
             </span>
           )}
           {turnSecLeft !== null && (
             <span
-              className={`font-mono-num font-bold text-xs ${
+              className={`font-mono-num font-bold text-[11px] sm:text-xs ${
                 turnSecLeft <= 5 ? 'text-rose-300 animate-pulse' : 'text-sky-300'
               }`}
             >
@@ -479,27 +499,27 @@ export default function LanTable({
         <button
           type="button"
           onClick={onLeave}
-          className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 active:scale-[0.98] border border-white/15 inline-flex items-center gap-1.5 transition-all"
+          className="min-h-[36px] sm:min-h-[44px] px-2.5 sm:px-3.5 py-1 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-white/10 hover:bg-white/15 active:scale-[0.98] border border-white/15 inline-flex items-center gap-1.5 transition-all"
         >
           <LogOut className="w-3.5 h-3.5" />
-          <span>Leave Room</span>
+          <span>Leave</span>
         </button>
       </div>
 
       {game.chaos && !game.gameOver && (
-        <div className="rounded-xl arena-panel-chaos border border-red-400/45 px-3.5 py-2 text-xs sm:text-sm text-red-100 flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2 font-bold">
-            <Flame className="w-4 h-4 text-red-400 shrink-0" />
+        <div className="rounded-xl arena-panel-chaos border border-red-400/45 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-sm text-red-100 flex items-center justify-between gap-2 flex-wrap shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 font-bold">
+            <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-400 shrink-0" />
             <span>
-              Chaos Turn in{' '}
+              Chaos in{' '}
               <span className="font-mono-num text-amber-300">
                 {game.chaosCountdown ?? 1} {(game.chaosCountdown ?? 1) === 1 ? 'turn' : 'turns'}
               </span>
             </span>
-            <span className="hidden sm:inline text-red-200/75 font-normal">· Every 2 turns · 6-card limit</span>
+            <span className="hidden sm:inline text-red-200/75 font-normal">· Every 4 turns · 6-card limit</span>
           </div>
           {game.lastChaosEvent && CHAOS_EVENTS[game.lastChaosEvent.kind] && (
-            <div className="text-[11px] sm:text-xs text-red-100/90 truncate max-w-full">
+            <div className="text-[10.5px] sm:text-xs text-red-100/90 truncate max-w-full">
               Last T{game.lastChaosEvent.turnNumber}:{' '}
               <strong className="text-amber-200">
                 {CHAOS_EVENTS[game.lastChaosEvent.kind].sym}{' '}
@@ -512,24 +532,24 @@ export default function LanTable({
       )}
 
       {game.lastChanceActive && !game.gameOver && (
-        <div className="rounded-xl bg-amber-500/20 border border-amber-400/70 px-3.5 py-2 text-xs sm:text-sm font-bold text-amber-100 flex items-center justify-between gap-2 flex-wrap">
+        <div className="rounded-xl bg-amber-500/20 border border-amber-400/70 px-3 py-1.5 sm:py-2 text-[11px] sm:text-sm font-bold text-amber-100 flex items-center justify-between gap-2 flex-wrap shrink-0">
           <span>
             Last chance! {activePlayer.name} gets 1 final turn to hit 0 for a draw.
           </span>
-          <span className="text-xs font-semibold text-amber-300">∅ block ignored</span>
+          <span className="text-[11px] font-semibold text-amber-300">∅ block ignored</span>
         </div>
       )}
 
-      {/* All Players' Target Numbers (2-col mobile grid, 3-col desktop) */}
-      <section className="flex flex-col gap-1.5">
-        <span className="text-xs font-semibold text-slate-300">
-          Players&apos; Target Numbers{' '}
+      {/* All Players' Target Numbers (2-col <=4P, 3-col 5-6P on mobile; 3-col on desktop) */}
+      <section className="flex flex-col gap-1 sm:gap-1.5 shrink-0">
+        <span className="text-[11px] sm:text-xs font-semibold text-slate-300">
+          Players&apos; Targets{' '}
           {canInteract && selectedCard
-            ? '— Tap any active player to target'
+            ? '— Tap seat to target'
             : '— Reach 0 to stay safe'}
         </span>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3">
+        <div className={`grid ${game.players.length >= 5 ? 'grid-cols-3' : 'grid-cols-2'} md:grid-cols-3 gap-1.5 sm:gap-3`}>
           {game.players.map((p) => {
             const isTurn = p.idx === game.turnIdx && !p.finished;
             const isSelectedTarget = effectiveTargetIdx === p.idx && !p.finished;
@@ -578,7 +598,7 @@ export default function LanTable({
                   if (!canInteract || p.finished) return;
                   onSelectTarget(p.idx);
                 }}
-                className={`relative min-h-[72px] sm:min-h-[82px] text-left rounded-2xl p-2 sm:p-3.5 border transition-all duration-200 active:scale-[0.98] ${
+                className={`relative min-h-[54px] sm:min-h-[82px] text-left rounded-xl sm:rounded-2xl p-1.5 sm:p-3.5 border transition-all duration-200 active:scale-[0.98] ${
                   isImpacted
                     ? activeFx?.hitZero
                       ? 'z-[35] bg-[#030b08]/95 border-emerald-300 ring-4 ring-emerald-400/40 scale-[1.01]'
@@ -598,45 +618,45 @@ export default function LanTable({
               >
                 <TargetImpactBadge event={activeFx} playerIdx={p.idx} finished={p.finished} durationMs={fxDurationMs} />
                 <div
-                  className={`flex flex-col gap-1.5 transition-opacity duration-150 ${
+                  className={`flex flex-col gap-0.5 sm:gap-1.5 transition-opacity duration-150 ${
                     isImpacted ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center justify-between gap-1">
+                    <div className="flex items-center gap-1 sm:gap-2 min-w-0">
                       {p.isCPU && (
                         <CharacterAvatar
                           characterId={getMultiCpuCharacter(p.idx, p.name).id}
                           size="sm"
                         />
                       )}
-                      <span className="font-display font-bold text-xs sm:text-sm text-white truncate">
-                        {p.name} {isMe && <span className="text-[10px] sm:text-xs text-amber-300">(You)</span>}
+                      <span className="font-display font-bold text-[11px] sm:text-sm text-white truncate">
+                        {p.name} {isMe && <span className="text-[9.5px] sm:text-xs text-amber-300">(You)</span>}
                       </span>
                     </div>
-                    <span className={`text-[10px] sm:text-xs font-semibold shrink-0 ${p.finished ? 'text-emerald-300' : 'text-amber-300'}`}>
+                    <span className={`text-[9.5px] sm:text-xs font-semibold shrink-0 ${p.finished ? 'text-emerald-300' : 'text-amber-300'}`}>
                       {p.finished
-                        ? `Safe #${p.finishOrder}`
+                        ? `#${p.finishOrder}`
                         : isTurn
                         ? activeFx !== null
-                          ? 'Resolving…'
+                          ? '…'
                           : isMe
-                          ? 'Your Turn'
+                          ? 'Turn'
                           : p.isCPU
-                          ? 'Thinking…'
-                          : 'Acting…'
+                          ? 'Think'
+                          : 'Act'
                         : `${p.handCount}c`}
                     </span>
                   </div>
 
-                  <div className="flex items-baseline justify-between gap-1.5 bg-black/35 border border-white/10 rounded-xl px-2.5 sm:px-3.5 py-1.5 sm:py-2">
-                    <span className="font-display font-extrabold text-xl sm:text-3xl text-white font-mono-num">
+                  <div className="flex items-baseline justify-between gap-1 bg-black/35 border border-white/10 rounded-lg sm:rounded-xl px-2 sm:px-3.5 py-0.5 sm:py-2">
+                    <span className="font-display font-extrabold text-base sm:text-3xl text-white font-mono-num">
                       {formatValue(p.value)}
                     </span>
-                    {approx && <span className="font-mono-num text-[10px] sm:text-[11px] text-slate-300">{approx}</span>}
+                    {approx && <span className="font-mono-num text-[9px] sm:text-[11px] text-slate-300">{approx}</span>}
                   </div>
 
-                  <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] text-slate-300">
+                  <div className="flex items-center justify-between gap-1 text-[9.5px] sm:text-[11px] text-slate-300">
                     <span className={`truncate ${!p.finished ? statusTextClass : ''}`}>
                       {p.finished
                         ? 'Zeroed'
@@ -647,7 +667,7 @@ export default function LanTable({
                         : 'No effects'}
                     </span>
                     {!p.finished && canInteract && selectedCard && isSelectedTarget && (
-                      <span className="font-bold text-emerald-300 shrink-0">Targeted</span>
+                      <span className="font-bold text-emerald-300 shrink-0">Target</span>
                     )}
                   </div>
                 </div>
@@ -658,32 +678,32 @@ export default function LanTable({
       </section>
 
       {/* Compact Center Piles & Move Log */}
-      <section className="rounded-2xl bg-black/30 border border-white/12 p-2 sm:p-3 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-4 items-center">
-        <div className="flex flex-col items-center gap-1">
-          <span className="text-[10px] sm:text-xs font-semibold text-slate-300">Deck</span>
-          <div className="w-[48px] h-[66px] sm:w-[68px] sm:h-[92px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
-            <span className="font-mono-num text-base sm:text-2xl font-extrabold text-amber-400 leading-none">
+      <section className="rounded-2xl bg-black/30 border border-white/12 p-1.5 sm:p-3 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-4 items-center shrink-0">
+        <div className="flex flex-col items-center gap-0.5 sm:gap-1">
+          <span className="text-[9px] sm:text-xs font-semibold text-slate-300">Deck</span>
+          <div className="w-[42px] h-[56px] sm:w-[68px] sm:h-[92px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
+            <span className="font-mono-num text-sm sm:text-2xl font-extrabold text-amber-400 leading-none">
               {game.drawPileCount}
             </span>
-            <span className="text-[9px] sm:text-[11px] text-slate-300 mt-0.5">cards</span>
+            <span className="text-[8px] sm:text-[11px] text-slate-300 mt-0.5">cards</span>
           </div>
         </div>
 
-        <div className="flex flex-col items-center gap-1">
-          <span className="text-[10px] sm:text-xs font-semibold text-slate-300">Discard</span>
-          <div className="w-[48px] h-[66px] sm:w-[68px] sm:h-[92px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
+        <div className="flex flex-col items-center gap-0.5 sm:gap-1">
+          <span className="text-[9px] sm:text-xs font-semibold text-slate-300">Discard</span>
+          <div className="w-[42px] h-[56px] sm:w-[68px] sm:h-[92px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
             {!game.topDiscard ? (
-              <span className="text-[10px] sm:text-xs text-slate-400">Empty</span>
+              <span className="text-[9px] sm:text-xs text-slate-400">Empty</span>
             ) : (
               <DuelCard card={game.topDiscard} selectable={false} isSelected={false} compact />
             )}
           </div>
         </div>
 
-        <div className="min-w-0 flex flex-col gap-1.5">
-          <div className="text-xs sm:text-sm text-slate-100 leading-snug line-clamp-3">{game.lastLog}</div>
+        <div className="min-w-0 flex flex-col gap-1">
+          <div className="text-[11px] sm:text-sm text-slate-100 leading-snug line-clamp-2 sm:line-clamp-3">{game.lastLog}</div>
           {toast && (
-            <div className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-red-500/20 border border-red-400/55 text-red-100">
+            <div className="px-2.5 py-1 rounded-lg text-[11px] sm:text-sm font-semibold bg-red-500/20 border border-red-400/55 text-red-100">
               {toast}
             </div>
           )}
@@ -692,31 +712,31 @@ export default function LanTable({
 
       {/* My Hand + Thumb Target & Action Dock */}
       <section
-        className={`mt-auto rounded-2xl border p-2.5 sm:p-3.5 flex flex-col gap-2 sm:gap-2.5 ${
+        className={`rounded-2xl border p-2 sm:p-3.5 flex flex-col gap-1.5 sm:gap-2.5 shrink-0 ${
           canInteract ? 'arena-panel border-amber-400/75 ring-1 ring-amber-400/30' : 'arena-panel border-white/15'
         }`}
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0 flex items-center gap-2 flex-wrap">
-            <span className="font-display font-bold text-base sm:text-lg text-white truncate">
+        <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+          <div className="min-w-0 flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <span className="font-display font-bold text-sm sm:text-lg text-white truncate">
               {me.name}&apos;s Hand
             </span>
-            <span className="text-xs font-bold text-amber-300">
+            <span className="text-[11px] sm:text-xs font-bold text-amber-300">
               {me.finished
                 ? `Safe (#${me.finishOrder})`
                 : activeFx !== null && game.turnIdx === game.myIdx
                 ? 'Resolving…'
                 : canInteract
                 ? (game.playsRemaining ?? 1) > 1
-                  ? `${activeRuleset === 'overdrive' ? 'Overdrive' : 'Double Turn'} (${game.playsRemaining} plays left)`
+                  ? `${activeRuleset === 'overdrive' ? 'Overdrive' : 'Double Turn'} (${game.playsRemaining} left)`
                   : 'Your Turn'
                 : `Waiting for ${activePlayer.name}…`}
             </span>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {turnSecLeft !== null && canInteract && (
               <span
-                className={`font-mono-num text-xs font-extrabold ${
+                className={`font-mono-num text-[11px] sm:text-xs font-extrabold ${
                   turnSecLeft <= 5 ? 'text-rose-300 animate-pulse' : 'text-sky-300'
                 }`}
               >
@@ -729,7 +749,7 @@ export default function LanTable({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300/90 px-0.5">
+        <div className={`items-center justify-between gap-2 text-[11px] text-slate-300/90 px-0.5 ${canInteract && selectedCard ? 'hidden sm:flex' : 'flex'}`}>
           <span>
             {canInteract
               ? selectedCard
@@ -739,12 +759,9 @@ export default function LanTable({
               ? 'You reached exact 0 — watching the finish'
               : `Waiting for ${activePlayer.name}…`}
           </span>
-          {game.myHand.length > 3 && (
-            <span className="sm:hidden text-amber-300/90 font-semibold shrink-0">Swipe cards →</span>
-          )}
         </div>
 
-        <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible snap-x snap-mandatory touch-pan-x gap-2 sm:gap-2.5 pt-2.5 pb-1 px-1 -mx-1 no-scrollbar">
+        <div className={`${getHandGridClass(game.myHand.length)} pt-1.5 sm:pt-2.5 pb-0.5`}>
           {game.myHand.length === 0 ? (
             <span className="text-xs text-slate-300">No cards in hand.</span>
           ) : (
@@ -754,6 +771,8 @@ export default function LanTable({
                 card={c}
                 selectable={canInteract}
                 isSelected={c.uid === selectedCardUid}
+                fluidMobile
+                denseMobile={game.myHand.length >= 4 && game.myHand.length !== 6}
                 onSelectUid={handleSelectCardUid}
               />
             ))
@@ -761,7 +780,7 @@ export default function LanTable({
         </div>
 
         {canInteract && selectedCard && (
-          <div className="rounded-xl bg-black/40 border border-white/15 p-3 space-y-2.5 animate-panel-in">
+          <div className="rounded-xl bg-black/40 border border-white/15 p-2 sm:p-3 space-y-1.5 sm:space-y-2.5 animate-panel-in">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-amber-300">
                 1. Choose Target · 2. Play Card
@@ -769,14 +788,14 @@ export default function LanTable({
               <button
                 type="button"
                 onClick={() => onSelectCard(null)}
-                className="min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1"
+                className="min-h-[36px] sm:min-h-[44px] px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1"
               >
                 <X className="w-3.5 h-3.5" />
                 <span>Clear</span>
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x pb-1 no-scrollbar">
+            <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x pb-0.5 no-scrollbar">
               <span className="text-[11px] font-semibold text-slate-400 shrink-0 pr-1">Target:</span>
               {game.players
                 .filter((p) => !p.finished)
@@ -788,7 +807,7 @@ export default function LanTable({
                       key={p.playerId}
                       type="button"
                       onClick={() => onSelectTarget(p.idx)}
-                      className={`btn-game-choice min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold border shrink-0 whitespace-nowrap ${
+                      className={`btn-game-choice min-h-[38px] sm:min-h-[44px] px-3 py-1 rounded-xl text-xs font-bold border shrink-0 whitespace-nowrap ${
                         isSel
                           ? isSelf
                             ? 'bg-amber-500 text-slate-950 border-amber-400'
@@ -802,13 +821,13 @@ export default function LanTable({
                 })}
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-1.5 sm:gap-2">
               <span className="text-xs font-semibold text-slate-300">
                 {targetPlayer.idx === me.idx
                   ? `Play on Your Target (${targetPlayer.name}):`
                   : `Play on ${targetPlayer.name}'s Target:`}
               </span>
-              <div className="flex flex-wrap items-stretch sm:items-center gap-2">
+              <div className="flex flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2">
                 {actions.map((act, i) => {
                   const preview = act.legal && act.nextVal ? formatValue(act.nextVal) : 'Blocked';
                   const toneInfo = actionTones[i];
@@ -825,7 +844,7 @@ export default function LanTable({
                           actionIdx: i,
                         })
                       }
-                      className={`btn-game-play min-h-[48px] flex-1 sm:flex-initial min-w-[144px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold border whitespace-nowrap ${toneInfo.className}`}
+                      className={`btn-game-play min-h-[42px] sm:min-h-[46px] flex-1 sm:flex-initial min-w-[120px] inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border whitespace-nowrap ${toneInfo.className}`}
                     >
                       <span>{act.label}</span>
                       <span className="font-mono-num text-xs opacity-90">
@@ -839,7 +858,7 @@ export default function LanTable({
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-2.5 flex-wrap pt-2 border-t border-white/10">
+        <div className="flex items-center justify-between gap-2 flex-wrap pt-1.5 sm:pt-2 border-t border-white/10">
           <button
             type="button"
             disabled={!canInteract || selectedCardUid === null}
@@ -848,7 +867,7 @@ export default function LanTable({
                 onSend({ type: 'game:discard', cardUid: selectedCardUid });
               }
             }}
-            className="btn-game-play min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 border border-white/15 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="btn-game-play min-h-[40px] sm:min-h-[44px] px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 border border-white/15 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Discard Selected &amp; Pass
           </button>
@@ -967,6 +986,7 @@ export default function LanTable({
             : 'bottom'
         }
       />
+      <ChaosEventWindow event={chaosNotice} onDismiss={dismissChaosNotice} />
     </main>
   );
 }

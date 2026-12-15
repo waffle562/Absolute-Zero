@@ -80,7 +80,7 @@ export const CHAOS_EVENTS: Record<ChaosEventKind, ChaosEventMeta> = {
 export const CHAOS_EVENT_KINDS = Object.keys(CHAOS_EVENTS) as ChaosEventKind[];
 
 /** Brutal rule tweaks */
-export const CHAOS_STORM_INTERVAL = 2; // random chaos turn every 2 turns
+export const CHAOS_STORM_INTERVAL = 4; // random chaos turn every 4 turns
 export const CHAOS_HAND_LIMIT = 6; // max 6 cards per hand; excess cards apply to all players
 export const CHAOS_START_MIN = 28;
 export const CHAOS_START_SPAN = 15; // start target is 28…42
@@ -136,7 +136,7 @@ export function chaosStartValue(): number {
   return CHAOS_START_MIN + Math.floor(Math.random() * CHAOS_START_SPAN);
 }
 
-/** Turns until the next scheduled random chaos turn: every 2 turns */
+/** Turns until the next scheduled random chaos turn: every 4 turns */
 export function nextChaosCountdown(_rng?: Rng): number {
   return CHAOS_STORM_INTERVAL;
 }
@@ -159,6 +159,7 @@ export interface ChaosEventResult {
   drawPile: CardInstance[];
   discarded: CardInstance[];
   log: string;
+  detail?: string;
 }
 
 function signed(n: number): string {
@@ -312,5 +313,6 @@ export function applyChaosEvent(
     drawPile,
     discarded,
     log: `${meta.sym} CHAOS EVENT — ${meta.name}! ${meta.blurb}${detail ? ` (${detail})` : ''}`,
+    detail: detail || undefined,
   };
 }

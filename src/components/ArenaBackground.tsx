@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import type { RulesetId } from '../game/rulesets';
 
+type ArenaTheme = RulesetId | 'rush';
+
 interface ArenaBackgroundProps {
   chaos: boolean;
-  ruleset?: RulesetId;
+  ruleset?: ArenaTheme;
 }
 
 const FLOATING_GLYPHS_BY_MODE: Record<
-  RulesetId,
+  ArenaTheme,
   Array<{ left: string; top: string; sym: string; color: string; dur: string; delay: string; size: string }>
 > = {
   standard: [
@@ -50,7 +52,7 @@ const FLOATING_GLYPHS_BY_MODE: Record<
     { left: '85%', top: '91%', sym: '⊙', color: 'text-purple-300/75', dur: '6.5s', delay: '-3.8s', size: 'text-xl' },
     { left: '94%', top: '85%', sym: '2ˣ', color: 'text-amber-200/75', dur: '7.6s', delay: '-5.8s', size: 'text-lg' },
   ],
-  rift: [
+  rush: [
     { left: '4%', top: '86%', sym: 'i', color: 'text-fuchsia-300/80', dur: '7.2s', delay: '0s', size: 'text-2xl' },
     { left: '11%', top: '92%', sym: '|z|', color: 'text-cyan-300/75', dur: '8.4s', delay: '-2.3s', size: 'text-lg' },
     { left: '23%', top: '88%', sym: '0', color: 'text-rose-300/70', dur: '6.8s', delay: '-4.6s', size: 'text-2xl' },
@@ -63,7 +65,7 @@ const FLOATING_GLYPHS_BY_MODE: Record<
 };
 
 const SPARKS_BY_MODE: Record<
-  RulesetId,
+  ArenaTheme,
   Array<{ left: string; top: string; color: string; size: number; dur: string; delay: string }>
 > = {
   standard: [
@@ -98,7 +100,7 @@ const SPARKS_BY_MODE: Record<
     { left: '87%', top: '80%', color: '#f59e0b', size: 9, dur: '6.0s', delay: '-4.0s' },
     { left: '95%', top: '91%', color: '#e879f9', size: 7, dur: '7.2s', delay: '-5.6s' },
   ],
-  rift: [
+  rush: [
     { left: '6%', top: '82%', color: '#e879f9', size: 9, dur: '6.0s', delay: '0s' },
     { left: '14%', top: '90%', color: '#38bdf8', size: 8, dur: '7.2s', delay: '-2.9s' },
     { left: '32%', top: '85%', color: '#f43f5e', size: 8, dur: '6.6s', delay: '-5.0s' },
@@ -109,7 +111,7 @@ const SPARKS_BY_MODE: Record<
 };
 
 const MODE_PALETTE: Record<
-  RulesetId,
+  ArenaTheme,
   {
     waveA: string;
     waveB: string;
@@ -196,7 +198,7 @@ const MODE_PALETTE: Record<
     staticDotB: 'bg-amber-300',
     frameBorder: 'border-violet-400/18',
   },
-  rift: {
+  rush: {
     waveA: 'bg-[radial-gradient(ellipse_at_center,rgba(217,70,239,0.26)_0%,rgba(56,189,248,0.18)_42%,rgba(244,63,94,0.14)_66%,transparent_80%)]',
     waveB: 'bg-[radial-gradient(ellipse_at_center,rgba(244,63,94,0.22)_0%,rgba(167,139,250,0.22)_44%,rgba(34,211,238,0.14)_68%,transparent_80%)]',
     beam: 'bg-gradient-to-r from-transparent via-fuchsia-300/13 to-transparent',
@@ -269,7 +271,7 @@ export const ArenaBackground: React.FC<ArenaBackgroundProps> = React.memo(({ cha
     };
   }, []);
 
-  const activeMode: RulesetId = ruleset ?? (chaos ? 'chaos' : 'standard');
+  const activeMode: ArenaTheme = ruleset ?? (chaos ? 'chaos' : 'standard');
   const isChaosVisual = activeMode === 'chaos';
   const glyphs = FLOATING_GLYPHS_BY_MODE[activeMode];
   const sparks = SPARKS_BY_MODE[activeMode];

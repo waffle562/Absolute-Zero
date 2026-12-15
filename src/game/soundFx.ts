@@ -655,18 +655,19 @@ export function speakCardAction(enabled: boolean, meta: SpeakCardMeta): void {
    PROCEDURAL BGM SEQUENCER (Zero external files, distinct themes per game mode)
    - menu:standard: Calm mathematical lounge prep
    - menu:chaos: Brooding crimson pre-battle omen
-   - menu:blitz: Crisp 118 BPM F#m shot-clock prep
-   - menu:overdrive: 112 BPM Am synthwave warm-up
-   - menu:rift: 94 BPM Eb Lydian cosmic drift
-   - battle:standard: Tactical mind-game & chess-clock duel
-   - battle:chaos: High-stakes Phrygian strategy showdown (original Chaos BGM)
-   - battle:blitz: Urgent 146 BPM F#m 16th-note staccato shot-clock sprint
-   - battle:overdrive: Driving 134 BPM Am synthwave chain-combo pulse
-   - battle:rift: Ethereal 116 BPM Eb Lydian harmonic shimmer (Complex Plane & Series Sprint)
-   - battle:overflow: 126 BPM G-minor / F#→G J-Core club-pop groove (Overflow Theorem)
-   ============================================================================ */
+ *    - menu:blitz: Crisp 118 BPM F#m shot-clock prep
+ *    - menu:overdrive: 112 BPM Am synthwave warm-up
+ *    - menu:rush: 94 BPM Eb Lydian cosmic drift
+ *    - menu:solo: 108 BPM Cmaj7 arcade puzzle lounge theme (Solo & Arcade menu)
+ *    - battle:standard: Tactical mind-game & chess-clock duel
+ *    - battle:chaos: High-stakes Phrygian strategy showdown (original Chaos BGM)
+ *    - battle:blitz: Urgent 146 BPM F#m 16th-note staccato shot-clock sprint
+ *    - battle:overdrive: Driving 134 BPM Am synthwave chain-combo pulse
+ *    - battle:rush: Ethereal 116 BPM Eb Lydian harmonic shimmer (Series Sprint)
+ *    - battle:overflow: 126 BPM G-minor / F#→G J-Core club-pop groove (Overflow Theorem)
+ *    ============================================================================ */
 
-export type BgmMood = 'standard' | 'chaos' | 'blitz' | 'overdrive' | 'rift' | 'overflow';
+export type BgmMood = 'standard' | 'chaos' | 'blitz' | 'overdrive' | 'rush' | 'overflow' | 'solo';
 export type BgmScene = 'menu' | 'battle';
 
 interface BgmEngineState {
@@ -714,7 +715,7 @@ interface BgmTrackDef {
   leadVol?: number;
   bassWave: OscillatorType;
   leadWave: OscillatorType;
-  percMode: 'none' | 'pulse' | 'tactical' | 'storm' | 'club' | 'blitz' | 'rift';
+  percMode: 'none' | 'pulse' | 'tactical' | 'storm' | 'club' | 'blitz' | 'rush';
   clubSynth?: boolean;
 }
 
@@ -732,12 +733,13 @@ type TrackKey =
   | 'menu:chaos'
   | 'menu:blitz'
   | 'menu:overdrive'
-  | 'menu:rift'
+  | 'menu:rush'
+  | 'menu:solo'
   | 'battle:standard'
   | 'battle:chaos'
   | 'battle:blitz'
   | 'battle:overdrive'
-  | 'battle:rift'
+  | 'battle:rush'
   | 'battle:overflow';
 
 const TRACKS: Record<TrackKey, BgmTrackDef> = {
@@ -859,8 +861,8 @@ const TRACKS: Record<TrackKey, BgmTrackDef> = {
     percMode: 'pulse',
   },
 
-  // 2d. Outside game — Complex Plane (94 BPM cosmic Eb Lydian drift)
-  'menu:rift': {
+  // 2d. Outside game — Series Sprint (94 BPM cosmic Eb Lydian drift)
+  'menu:rush': {
     stepMs: 319,
     cutoffHz: 1550,
     bass: [
@@ -887,6 +889,38 @@ const TRACKS: Record<TrackKey, BgmTrackDef> = {
     bassWave: 'sine',
     leadWave: 'sine',
     percMode: 'none',
+  },
+
+  // 2e. Outside game — Solo & Arcade (108 BPM Cmaj7 -> Am7 -> Fmaj7 -> G6 arcade lounge groove)
+  'menu:solo': {
+    stepMs: 278,
+    cutoffHz: 1850,
+    bass: [
+      130.81, 0, 196.0, 0, 130.81, 0, 164.81, 0,
+      110.0, 0, 164.81, 0, 110.0, 0, 146.83, 0,
+      87.31, 0, 130.81, 0, 87.31, 0, 130.81, 0,
+      98.0, 0, 146.83, 0, 196.0, 0, 146.83, 0,
+    ],
+    ostinato: [
+      523.25, 0, 659.25, 0, 783.99, 0, 987.77, 0,
+      440.0, 0, 523.25, 0, 659.25, 0, 783.99, 0,
+      349.23, 0, 440.0, 0, 523.25, 0, 659.25, 0,
+      392.0, 0, 493.88, 0, 587.33, 0, 659.25, 0,
+    ],
+    lead: [
+      0, 783.99, 0, 659.25, 0, 987.77, 0, 783.99,
+      0, 659.25, 0, 523.25, 0, 783.99, 0, 659.25,
+      0, 523.25, 0, 659.25, 0, 880.0, 0, 659.25,
+      0, 587.33, 0, 659.25, 783.99, 0, 987.77, 0,
+    ],
+    padRoots: [130.81, 110.0, 87.31, 98.0],
+    padThirdRatio: [1.2599, 1.1892, 1.2599, 1.2599],
+    ostDurSec: 0.16,
+    ostVol: 0.068,
+    leadVol: 0.075,
+    bassWave: 'triangle',
+    leadWave: 'triangle',
+    percMode: 'pulse',
   },
 
   // 3. Inside game — Standard (120 BPM, analytical mind-game duel: Cm -> Ab -> Fm -> G)
@@ -1013,8 +1047,8 @@ const TRACKS: Record<TrackKey, BgmTrackDef> = {
     percMode: 'storm',
   },
 
-  // 7. Inside game — Complex Plane & Series Sprint (116 BPM cosmic Eb Lydian harmonic shimmer)
-  'battle:rift': {
+  // 7. Inside game — Series Sprint (116 BPM cosmic Eb Lydian harmonic shimmer)
+  'battle:rush': {
     stepMs: 258,
     cutoffHz: 2350,
     bass: [
@@ -1042,7 +1076,7 @@ const TRACKS: Record<TrackKey, BgmTrackDef> = {
     leadVol: 0.082,
     bassWave: 'sine',
     leadWave: 'sine',
-    percMode: 'rift',
+    percMode: 'rush',
   },
 
   // 8. Inside game — Overflow Theorem (126 BPM F# -> G -> Gm -> G Aiobahn/DEMON'S SHOT club-pop bounce)
@@ -1420,7 +1454,7 @@ function tickBgmStep(): void {
       } else {
         scheduleNoiseTick(sharedCtx, filter, 'highpass', stepInBar % 2 === 1 ? 6400 : 4800, 0.018, 0.03);
       }
-    } else if (track.percMode === 'rift') {
+    } else if (track.percMode === 'rush') {
       if (idx % 8 === 0) {
         scheduleSoftKick(sharedCtx, filter, 0.12);
       }

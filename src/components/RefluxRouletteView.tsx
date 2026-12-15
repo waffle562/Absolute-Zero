@@ -112,7 +112,7 @@ export default function RefluxRouletteView({
     earnedCredits: number;
     leveledUp: boolean;
   } | null>(null);
-  const [showShop, setShowShop] = useState<boolean>(false);
+  const [tricksModalTab, setTricksModalTab] = useState<'hand' | 'shop' | null>(null);
 
   const shuffleTimerRef = useRef<number | null>(null);
 
@@ -151,6 +151,7 @@ export default function RefluxRouletteView({
       setArmedSwap(false);
       setEvalSummary(null);
       setMatchResult(null);
+      setTricksModalTab(null);
       const nextRival = getRivalForStage(targetStage);
       setStatusLog(
         `Equation Trial #${targetStage} vs ${nextRival.name} (Limit ${nextRival.limit}). Inspect the 3 formula terms!`
@@ -210,6 +211,7 @@ export default function RefluxRouletteView({
       const slot = Math.floor(Math.random() * tray.length);
       setPeekedSlot(slot);
       setTrickHand((h) => h.filter((c) => c.uid !== card.uid));
+      setTricksModalTab(null);
       playDuelCardFx(soundEnabled, { kind: 'play', cardId: 'sqrt' });
       setStatusLog(`Domain Probe revealed f${slot + 1}: ${tray[slot].name} (${tray[slot].sym})!`);
       return;
@@ -224,6 +226,7 @@ export default function RefluxRouletteView({
       }
       setArmedSwap(true);
       setTrickHand((h) => h.filter((c) => c.uid !== card.uid));
+      setTricksModalTab(null);
       playDuelCardFx(soundEnabled, { kind: 'play', cardId: 'swap', swappedTargets: true });
       setStatusLog('Variable Swap armed! When you pick f(x), it will secretly swap with your rival.');
       return;
@@ -236,6 +239,7 @@ export default function RefluxRouletteView({
     }
 
     setTrickHand((h) => h.filter((c) => c.uid !== card.uid));
+    setTricksModalTab(null);
 
     if (card.id === 'double_tray') {
       setTray((prev) => {
@@ -333,7 +337,7 @@ export default function RefluxRouletteView({
       });
     }
 
-    if (voiceEnabled && soundEnabled) {
+    if (voiceEnabled) {
       speakCardAction(true, {
         kind: 'play',
         cardId: '5',
@@ -452,59 +456,57 @@ export default function RefluxRouletteView({
   const playerRatio = Math.min(100, Math.round((playerLoad / Math.max(1, playerLimit)) * 100));
   const rivalRatio = Math.min(100, Math.round((rivalLoad / Math.max(1, rival.limit)) * 100));
 
+  const isTrickPhaseOk = (id: TrickCardId) =>
+    id === 'peek' ? phase === 'pick' : id === 'swap' ? phase === 'preview' || phase === 'pick' : phase === 'preview';
+
+  const readyTricksCount = trickHand.filter((card) => {
+    const def = TRICK_CARDS[card.id];
+    return playerLoad >= def.minLoad && isTrickPhaseOk(card.id);
+  }).length;
+
   return (
-    <main className="relative z-10 flex-1 w-full max-w-[1040px] mx-auto px-2.5 sm:px-6 py-2 sm:py-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2.5 sm:gap-3.5">
+    <main className="relative z-10 flex-1 min-h-0 overflow-y-auto sm:overflow-visible w-full max-w-[980px] mx-auto px-2 sm:px-6 py-1.5 sm:py-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col justify-between sm:justify-start gap-2 sm:gap-3.5">
       {/* Top Bar */}
-      <div className="rounded-2xl arena-panel-chaos border border-rose-400/35 p-2.5 sm:p-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-        <div className="flex items-center gap-2.5">
+      <div className="rounded-2xl arena-panel-chaos border border-rose-400/35 p-2 sm:p-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onBack}
-            className="btn-game-play min-h-[44px] px-3.5 py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/15 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5"
+            className="btn-game-play min-h-[38px] sm:min-h-[44px] px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/15 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Menu</span>
           </button>
           <div>
-            <h1 className="font-display text-lg sm:text-xl font-extrabold text-white leading-tight flex items-center gap-1.5">
+            <h1 className="font-display text-base sm:text-xl font-extrabold text-white leading-tight flex items-center gap-1.5">
               <Atom className="w-4 h-4 text-rose-400 shrink-0" />
               <span>Overflow Theorem</span>
             </h1>
-            <p className="text-[11px] sm:text-xs text-rose-200/80">
-              Trial #{stage} · Round {roundNum} · Push rival&apos;s Σx past Critical Limit first!
+            <p className="text-[10.5px] sm:text-xs text-rose-200/80">
+              Trial #{stage} · Round {roundNum} · Push rival past Limit
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
-          <div className="text-right">
-            <div className="text-[10px] uppercase tracking-wider text-slate-400">
-              Rank {save.level} ({save.xp}/{nextLvXp} XP)
-            </div>
-            <div className="font-mono-num text-xs sm:text-sm font-bold text-amber-300">
-              {save.coins} Credits · Streak {save.currentStreak} (Best {save.bestStreak})
-            </div>
+        <div className="text-right ml-auto">
+          <div className="text-[10px] uppercase tracking-wider text-slate-400">
+            Rank {save.level} ({save.xp}/{nextLvXp} XP)
           </div>
-          <button
-            type="button"
-            onClick={() => setShowShop(true)}
-            className="btn-game-play min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5"
-          >
-            <ShoppingBag className="w-4 h-4" />
-            <span>Theorem Shop</span>
-          </button>
+          <div className="font-mono-num text-[11px] sm:text-sm font-bold text-amber-300">
+            {save.coins} Credits · Streak {save.currentStreak}
+          </div>
         </div>
       </div>
 
       {/* Duelist Load Meters */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+      <section className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 shrink-0">
         {/* Rival Meter + Portrait */}
-        <div className="rounded-2xl arena-panel-chaos border border-rose-400/35 p-2.5 sm:p-4 space-y-2">
-          <div className="flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
+        <div className="rounded-2xl arena-panel-chaos border border-rose-400/35 p-2 sm:p-4 space-y-1.5 sm:space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <CharacterAvatar
                 characterId={rival.characterId}
-                size="xl"
+                size="lg"
                 mood={
                   rivalRatio >= 75 || evalSummary?.outcome === 'rival_overflow'
                     ? 'danger'
@@ -573,7 +575,7 @@ export default function RefluxRouletteView({
       </section>
 
       {/* Center Table: 3 Formula Capsules */}
-      <section className="rounded-2xl arena-panel border border-white/15 p-3 sm:p-4 space-y-3">
+      <section className="rounded-2xl arena-panel border border-white/15 p-2.5 sm:p-4 space-y-2 sm:space-y-3 shrink-0">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="text-xs sm:text-sm font-semibold text-slate-200">{statusLog}</div>
           {armedSwap && (
@@ -599,7 +601,7 @@ export default function RefluxRouletteView({
                   type="button"
                   disabled={phase !== 'pick'}
                   onClick={() => handlePickCapsule(idx)}
-                  className={`min-h-[116px] sm:min-h-[154px] rounded-2xl border-2 border-amber-400/55 bg-gradient-to-b from-[#2b0914] to-[#12040a] p-2 sm:p-3 flex flex-col items-center justify-center gap-1.5 sm:gap-2 transition-all ${
+                  className={`min-h-[100px] sm:min-h-[154px] rounded-2xl border-2 border-amber-400/55 bg-gradient-to-b from-[#2b0914] to-[#12040a] p-2 sm:p-3 flex flex-col items-center justify-center gap-1 sm:gap-2 transition-all ${
                     phase === 'shuffling'
                       ? 'animate-pulse opacity-85'
                       : '[@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:border-amber-300 active:scale-95 cursor-pointer shadow-lg'
@@ -624,7 +626,7 @@ export default function RefluxRouletteView({
                 onClick={() => {
                   if (phase === 'pick') handlePickCapsule(idx);
                 }}
-                className={`min-h-[116px] sm:min-h-[154px] rounded-2xl border-2 p-2 sm:p-3.5 flex flex-col items-center justify-between text-center transition-all ${tierCardStyle(
+                className={`min-h-[100px] sm:min-h-[154px] rounded-2xl border-2 p-2 sm:p-3.5 flex flex-col items-center justify-between text-center transition-all ${tierCardStyle(
                   capsule.tier
                 )} ${
                   phase === 'pick' ? 'cursor-pointer ring-2 ring-cyan-300/70 [@media(hover:hover)]:hover:-translate-y-1' : ''
@@ -661,28 +663,61 @@ export default function RefluxRouletteView({
           })}
         </div>
 
-        {/* Phase Action Buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+        {/* Phase Action Buttons (Max 3 focused controls) */}
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 pt-2">
           {phase === 'preview' && (
             <>
               <button
                 type="button"
                 disabled={rerollsLeft <= 0}
                 onClick={handleRerollTray}
-                className="btn-game-play min-h-[46px] px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 disabled:opacity-40"
+                className="btn-game-play min-h-[46px] px-3.5 sm:px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 disabled:opacity-40"
               >
                 <RefreshCw className="w-4 h-4" />
-                <span>Re-Draw Terms ({rerollsLeft} left)</span>
+                <span>Re-Draw ({rerollsLeft})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTricksModalTab('hand')}
+                className={`btn-game-play min-h-[46px] px-3.5 sm:px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 ${
+                  readyTricksCount > 0
+                    ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/60 text-amber-200'
+                    : 'bg-white/10 hover:bg-white/15 border-white/20 text-slate-200'
+                }`}
+              >
+                <Sparkles className="w-4 h-4 text-amber-300" />
+                <span>
+                  Tricks ({trickHand.length})
+                  {readyTricksCount > 0 ? ` · ${readyTricksCount} Ready` : ''}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={handleLockAndShuffle}
-                className="btn-game-cta min-h-[46px] px-6 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-display font-extrabold text-sm inline-flex items-center gap-2 shadow-[0_6px_20px_rgba(244,63,94,0.35)]"
+                className="btn-game-cta min-h-[46px] px-5 sm:px-6 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-display font-extrabold text-sm inline-flex items-center gap-2 shadow-[0_6px_20px_rgba(244,63,94,0.35)]"
               >
                 <Shuffle className="w-4 h-4" />
                 <span>Lock In &amp; Permute</span>
               </button>
             </>
+          )}
+
+          {phase === 'pick' && (
+            <button
+              type="button"
+              onClick={() => setTricksModalTab('hand')}
+              className={`btn-game-play min-h-[44px] px-4 py-2 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 ${
+                readyTricksCount > 0
+                  ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/60 text-amber-200'
+                  : 'bg-white/10 hover:bg-white/15 border-white/20 text-slate-200'
+              }`}
+            >
+              <Sparkles className="w-4 h-4 text-amber-300" />
+              <span>
+                Tricks ({trickHand.length})
+                {readyTricksCount > 0 ? ` · ${readyTricksCount} Ready` : ''}
+              </span>
+            </button>
           )}
 
           {phase === 'cheers' && evalSummary && (
@@ -701,124 +736,157 @@ export default function RefluxRouletteView({
         </div>
       </section>
 
-      {/* Theorem Tricks Hand */}
-      <section className="rounded-2xl arena-panel border border-white/15 p-2.5 sm:p-4 space-y-2">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="font-display font-bold text-sm sm:text-base text-white flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-amber-300" />
-            <span>Theorem Tricks ({trickHand.length})</span>
-          </span>
-          <span className="text-[11px] text-slate-300">
-            Higher Formula Load Σx unlocks stronger tricks!
-          </span>
-        </div>
-
-        {trickHand.length === 0 ? (
-          <p className="text-xs text-slate-400 py-2">
-            No Theorem Tricks left — draw 1 each round or stock up at the Theorem Shop.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {trickHand.map((card) => {
-              const def = TRICK_CARDS[card.id];
-              const unlocked = playerLoad >= def.minLoad;
-              const phaseOk =
-                card.id === 'peek'
-                  ? phase === 'pick'
-                  : card.id === 'swap'
-                  ? phase === 'preview' || phase === 'pick'
-                  : phase === 'preview';
-              return (
-                <button
-                  key={card.uid}
-                  type="button"
-                  disabled={!unlocked || !phaseOk}
-                  onClick={() => handlePlayTrick(card)}
-                  className={`min-h-[64px] text-left p-3 rounded-xl border transition-all flex items-start gap-2.5 ${
-                    unlocked && phaseOk
-                      ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/60 text-white active:scale-[0.98]'
-                      : 'bg-white/5 border-white/10 text-slate-400 opacity-65 cursor-not-allowed'
-                  }`}
-                >
-                  <span className="text-lg font-mono-num font-bold shrink-0 leading-none pt-0.5 text-amber-300">
-                    {def.sym}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-bold text-xs sm:text-sm truncate text-white">
-                        {def.name}
-                      </span>
-                      <span
-                        className={`font-mono-num text-[10px] font-bold shrink-0 ${
-                          unlocked ? 'text-emerald-300' : 'text-rose-300'
-                        }`}
-                      >
-                        {unlocked ? 'Ready' : `Load ≥ ${def.minLoad}`}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-300 leading-snug mt-0.5">{def.blurb}</p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Theorem Supply Shop Modal */}
-      {showShop && (
+      {/* Unified Theorem Tricks & Shop Modal */}
+      {tricksModalTab && (
         <div
-          onClick={() => setShowShop(false)}
+          onClick={() => setTricksModalTab(null)}
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
+          aria-label="Theorem Tricks and Shop"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#19060d] border border-rose-400/35 p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl space-y-4 animate-panel-in"
+            className="w-full max-w-lg max-h-[88dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#19060d] border border-rose-400/35 p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl space-y-4 animate-panel-in"
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="font-display text-xl font-bold text-white">Theorem Supply Shop</h2>
+                <h2 className="font-display text-xl font-bold text-white flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-amber-300" />
+                  <span>Theorem Tricks</span>
+                </h2>
                 <p className="text-xs text-slate-300">
-                  Spend Lab Credits ({save.coins} available) to add Theorem Tricks into this duel.
+                  Load Σx: <strong className="font-mono-num text-white">{playerLoad}</strong> · Credits:{' '}
+                  <strong className="font-mono-num text-amber-300">{save.coins}c</strong>
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setShowShop(false)}
-                aria-label="Close Theorem Shop"
+                onClick={() => setTricksModalTab(null)}
+                aria-label="Close Theorem Tricks"
                 className="min-w-[44px] min-h-[44px] rounded-xl bg-white/10 hover:bg-white/15 flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {(Object.keys(TRICK_CARDS) as TrickCardId[]).map((id) => {
-                const def = TRICK_CARDS[id];
-                const canAfford = save.coins >= def.costCredits;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    disabled={!canAfford}
-                    onClick={() => handleBuyTrick(id)}
-                    className="min-h-[68px] text-left p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 disabled:opacity-45 space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-xs sm:text-sm text-white">
-                        {def.sym} {def.name}
-                      </span>
-                      <span className="font-mono-num text-xs font-bold text-amber-300">
-                        {def.costCredits}c
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-300 leading-snug">{def.blurb}</p>
-                  </button>
-                );
-              })}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setTricksModalTab('hand')}
+                className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
+                  tricksModalTab === 'hand'
+                    ? 'bg-amber-500/20 border-amber-400/70 text-amber-200'
+                    : 'bg-white/5 hover:bg-white/10 border-white/15 text-slate-300'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Your Hand ({trickHand.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTricksModalTab('shop')}
+                className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
+                  tricksModalTab === 'shop'
+                    ? 'bg-amber-500/20 border-amber-400/70 text-amber-200'
+                    : 'bg-white/5 hover:bg-white/10 border-white/15 text-slate-300'
+                }`}
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                <span>Shop ({save.coins}c)</span>
+              </button>
             </div>
+
+            {tricksModalTab === 'hand' ? (
+              trickHand.length === 0 ? (
+                <div className="rounded-xl bg-black/30 border border-white/10 p-4 text-center space-y-2.5">
+                  <p className="text-xs sm:text-sm text-slate-300">
+                    No Theorem Tricks in hand right now. Draw 1 each round or pick one up in the Shop.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTricksModalTab('shop')}
+                    className="btn-game-play min-h-[42px] px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold"
+                  >
+                    Open Shop
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2">
+                  {trickHand.map((card) => {
+                    const def = TRICK_CARDS[card.id];
+                    const unlocked = playerLoad >= def.minLoad;
+                    const phaseOk = isTrickPhaseOk(card.id);
+                    const playable = unlocked && phaseOk;
+                    return (
+                      <button
+                        key={card.uid}
+                        type="button"
+                        disabled={!playable}
+                        onClick={() => handlePlayTrick(card)}
+                        className={`min-h-[60px] text-left p-3 rounded-xl border transition-all flex items-start gap-2.5 ${
+                          playable
+                            ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/60 text-white active:scale-[0.98]'
+                            : 'bg-white/5 border-white/10 text-slate-400 opacity-65 cursor-not-allowed'
+                        }`}
+                      >
+                        <span className="text-lg font-mono-num font-bold shrink-0 leading-none pt-0.5 text-amber-300">
+                          {def.sym}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-xs sm:text-sm truncate text-white">
+                              {def.name}
+                            </span>
+                            <span
+                              className={`font-mono-num text-[10px] font-bold shrink-0 ${
+                                playable ? 'text-emerald-300' : 'text-rose-300'
+                              }`}
+                            >
+                              {!unlocked
+                                ? `Need Σx ≥ ${def.minLoad}`
+                                : !phaseOk
+                                ? card.id === 'peek'
+                                  ? 'After Permute'
+                                  : 'Before Lock In'
+                                : 'Use Now'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-300 leading-snug mt-0.5">{def.blurb}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {(Object.keys(TRICK_CARDS) as TrickCardId[]).map((id) => {
+                  const def = TRICK_CARDS[id];
+                  const pouchFull = trickHand.length >= maxHandSize + 1;
+                  const canAfford = save.coins >= def.costCredits && !pouchFull;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      disabled={!canAfford}
+                      onClick={() => handleBuyTrick(id)}
+                      className="min-h-[68px] text-left p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 disabled:opacity-45 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-xs sm:text-sm text-white">
+                          {def.sym} {def.name}
+                        </span>
+                        <span className="font-mono-num text-xs font-bold text-amber-300">
+                          {def.costCredits}c
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-snug">{def.blurb}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}

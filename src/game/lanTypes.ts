@@ -103,7 +103,7 @@ export interface LanGameSnapshot {
   ruleset?: RulesetId;
   chaos?: boolean;
   chaosCountdown?: number;
-  lastChaosEvent?: { kind: ChaosEventKind; turnNumber: number } | null;
+  lastChaosEvent?: { kind: ChaosEventKind; turnNumber: number; detail?: string } | null;
   playsRemaining?: number;
   turnTimerEndsAt?: number | null;
 }

@@ -26,6 +26,7 @@ import {
   CardPlayEvent,
   DuelCard,
   FxSpeed,
+  getHandGridClass,
   TargetImpactBadge,
 } from './CardPlayEffects';
 
@@ -172,7 +173,7 @@ export default function DailyZeroView({
       hitZero,
     });
 
-    speakCardAction(soundEnabled && voiceEnabled, {
+    speakCardAction(voiceEnabled, {
       kind: 'play',
       cardId: selectedCard.id,
       actionDesc: act.desc ?? act.label,
@@ -263,14 +264,14 @@ export default function DailyZeroView({
   const dist = distanceToZero(value);
 
   return (
-    <main className="relative z-10 flex-1 w-full max-w-[1040px] mx-auto px-2.5 sm:px-6 py-2 sm:py-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2 sm:gap-3.5">
+    <main className="relative z-10 flex-1 min-h-0 overflow-y-auto sm:overflow-visible w-full max-w-[920px] mx-auto px-2 sm:px-6 py-1.5 sm:py-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col gap-1.5 sm:gap-3">
       {/* Header Bar */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="btn-game-play min-h-[44px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="btn-game-play min-h-[42px] px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Menu</span>
@@ -281,28 +282,28 @@ export default function DailyZeroView({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap ml-auto">
           {bestUsed !== null && (
             <span className="text-xs font-semibold text-emerald-300">
-              Best: <strong className="font-mono-num">{bestUsed}</strong> cards
+              Best: <strong className="font-mono-num">{bestUsed}</strong>
             </span>
           )}
           <button
             type="button"
             onClick={() => setShowOptimal((s) => !s)}
-            className={`btn-game-play min-h-[44px] px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
+            className={`btn-game-play min-h-[42px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
               showOptimal
                 ? 'bg-amber-500/20 border-amber-400 text-amber-200'
                 : 'bg-white/10 hover:bg-white/15 border-white/15'
             }`}
           >
             {showOptimal ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            <span>{showOptimal ? 'Hide Solution' : 'Solution'}</span>
+            <span>{showOptimal ? 'Hide' : 'Solution'}</span>
           </button>
           <button
             type="button"
             onClick={handleReset}
-            className="btn-game-play min-h-[44px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="btn-game-play min-h-[42px] px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset</span>
@@ -310,17 +311,19 @@ export default function DailyZeroView({
         </div>
       </div>
 
+      {/* Cohesive Playfield (Puzzle Target + Cards stay tightly paired with zero dead gap) */}
+      <div className="flex flex-col gap-2 sm:gap-3 my-auto">
       {/* Puzzle Target Card */}
-      <section className="relative rounded-2xl arena-panel border border-white/15 p-3 sm:p-4 flex flex-col gap-2 sm:gap-3 overflow-hidden">
+      <section className="relative rounded-2xl arena-panel border border-white/15 p-2.5 sm:p-4 flex flex-col gap-2 sm:gap-2.5 overflow-hidden">
         <TargetImpactBadge event={activeFx} playerIdx={0} durationMs={fxDurationMs} />
         <div
-          className={`flex flex-col gap-3 transition-opacity duration-150 ${
+          className={`flex flex-col gap-2 sm:gap-3 transition-opacity duration-150 ${
             activeFx ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'
           }`}
         >
-          <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center justify-between gap-2.5 flex-wrap">
             <div className="min-w-0">
-              <h1 className="font-display text-xl sm:text-3xl font-extrabold text-white">Daily Zero Puzzle</h1>
+              <h1 className="font-display text-lg sm:text-2xl font-extrabold text-white">Daily Zero Puzzle</h1>
               <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
                 Start at <strong className="font-mono-num text-white">{puzzle.startNumber}</strong> · reach exact{' '}
                 <strong className="text-emerald-300">0</strong> in minimal cards.
@@ -437,33 +440,31 @@ export default function DailyZeroView({
       )}
 
       {/* Available Cards + Thumb Action Dock */}
-      <section className="mt-auto rounded-2xl arena-panel border border-white/15 p-2.5 sm:p-4 space-y-2.5">
+      <section className="rounded-2xl arena-panel border border-white/15 p-2 sm:p-4 space-y-1.5 sm:space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-bold text-white">
+            <span className="text-xs sm:text-sm font-bold text-white">
               Your Cards ({remainingCards.length} left)
             </span>
             {!solved && remainingCards.length > 0 && selectedCard === null && (
               <span className="hidden sm:inline text-xs text-slate-300">· Tap a card to play</span>
             )}
           </div>
-          {!solved && remainingCards.length === 0 ? (
+          {!solved && remainingCards.length === 0 && (
             <span className="text-xs font-semibold text-rose-300">
               Out of cards — tap Reset!
             </span>
-          ) : !solved && remainingCards.length > 3 ? (
-            <span className="sm:hidden text-[11px] font-semibold text-amber-300/90">Swipe cards →</span>
-          ) : null}
+          )}
         </div>
 
-        <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible snap-x snap-mandatory touch-pan-x gap-2 sm:gap-2.5 pt-2.5 pb-1 px-1 -mx-1 no-scrollbar">
+        <div className={`${getHandGridClass(puzzle.cards.length)} pt-1.5 sm:pt-2 pb-0.5`}>
           {puzzle.cards.map((card) => {
             const isUsed = usedUids.includes(card.uid);
             if (isUsed) {
               return (
                 <div
                   key={card.uid}
-                  className="shrink-0 w-[88px] sm:w-[108px] md:w-[116px] lg:w-[128px] min-h-[120px] sm:min-h-[144px] md:min-h-[154px] lg:min-h-[170px] rounded-xl border border-dashed border-white/15 bg-black/25 flex flex-col items-center justify-center text-xs text-slate-500"
+                  className="w-full min-w-0 sm:w-[98px] md:w-[104px] lg:w-[120px] min-h-[78px] sm:min-h-[136px] md:min-h-[144px] lg:min-h-[160px] rounded-xl border border-dashed border-white/15 bg-black/25 flex flex-col items-center justify-center text-xs text-slate-500"
                 >
                   <span className="font-mono-num font-bold text-lg">{CARD_META[card.id].sym}</span>
                   <span>Used</span>
@@ -476,6 +477,7 @@ export default function DailyZeroView({
                 card={card}
                 selectable={!solved}
                 isSelected={card.uid === selectedCardUid}
+                fluidMobile
                 onSelectUid={handleSelectCardUid}
               />
             );
@@ -508,7 +510,7 @@ export default function DailyZeroView({
                     type="button"
                     title={toneInfo.hint}
                     onClick={() => handlePlayAction(act)}
-                    className={`btn-game-play min-h-[48px] flex-1 sm:flex-initial min-w-[144px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold border whitespace-nowrap ${toneInfo.className}`}
+                    className={`btn-game-play min-h-[46px] flex-1 sm:flex-initial min-w-[120px] inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-sm font-bold border whitespace-nowrap ${toneInfo.className}`}
                   >
                     <span>{act.label}</span>
                     <span className="font-mono-num text-xs opacity-90">→ {preview}</span>
@@ -533,6 +535,7 @@ export default function DailyZeroView({
           </div>
         )}
       </section>
+      </div>
     </main>
   );
 }

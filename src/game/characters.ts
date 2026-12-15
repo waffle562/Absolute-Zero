@@ -120,6 +120,11 @@ export const DUEL_OPPONENT_IDS: CharacterId[] = [
   'gauss',
   'pythagoras',
   'euler',
+  'noether',
+  'hypatia',
+  'modulo_imp',
+  'vector_baron',
+  'asymptote',
   'singularity',
 ];
 
@@ -132,11 +137,19 @@ const MULTI_CPU_ROSTER: CharacterId[] = [
   'pythagoras',
 ];
 
+export function pickRandomDuelCpuCharacterId(excludeId?: CharacterId): CharacterId {
+  const pool =
+    excludeId && DUEL_OPPONENT_IDS.length > 1
+      ? DUEL_OPPONENT_IDS.filter((id) => id !== excludeId)
+      : DUEL_OPPONENT_IDS;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
 export function getDuelCpuCharacter(
   diff: CpuDifficulty,
-  overrideId?: CharacterId | 'auto'
+  overrideId?: CharacterId
 ): CharacterProfile {
-  if (overrideId && overrideId !== 'auto' && CHARACTERS[overrideId]) {
+  if (overrideId && CHARACTERS[overrideId]) {
     return CHARACTERS[overrideId];
   }
   if (diff === 'easy') return CHARACTERS.pythagoras;

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronDown, ChevronUp, RotateCcw, Send, Share2, Users, X } from 'lucide-react';
 import { GameFormat } from '../game/cards';
 import { LanSharedChatItem } from '../game/lanTypes';
-import { answerRulesFallback, FAQ_ITEMS, OUT_OF_SCOPE_NOTICE } from '../game/rulesKnowledge';
+import { answerRulesFallback, FAQ_ITEMS } from '../game/rulesKnowledge';
 
 interface ChatMessage {
   id: number;
@@ -309,11 +309,7 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
       {activeTab === 'personal' && messages.length > 0 && showFaqDrawer && (
         <div className="max-h-64 overflow-y-auto overscroll-contain px-4 py-3 bg-[#082219] border-b border-white/15 space-y-2">
           <div className="text-xs font-semibold text-amber-300">Frequently Asked Questions</div>
-          <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 px-3 py-2.5 text-[11px] leading-relaxed text-amber-100/95">
-            <strong className="text-amber-200 block mb-0.5">Questions Outside Chatbot Scope</strong>
-            {OUT_OF_SCOPE_NOTICE}
-          </div>
-          {FAQ_ITEMS.map((item) => (
+          {FAQ_ITEMS.slice(0, 6).map((item) => (
             <button
               key={item.id}
               type="button"
@@ -403,15 +399,11 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
                   <strong className="text-white">∫</strong> and <strong className="text-white">Δ</strong>, or match
                   strategy.
                 </div>
-                <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 p-3 text-xs leading-relaxed text-amber-100/95">
-                  <strong className="text-amber-200 block mb-0.5">Questions Outside Chatbot Scope</strong>
-                  {OUT_OF_SCOPE_NOTICE}
-                </div>
                 <div className="space-y-2">
                   <span className="block text-xs font-semibold text-slate-300">
                     Frequently Asked Questions
                   </span>
-                  {FAQ_ITEMS.map((item) => (
+                  {FAQ_ITEMS.slice(0, 6).map((item) => (
                     <button
                       key={item.id}
                       type="button"

@@ -3,13 +3,14 @@ import {
   Atom,
   BookOpen,
   Calendar,
+  ChevronRight,
   Clock,
   Flame,
-  Menu,
   MessageCircleQuestion,
   Music,
   RotateCcw,
-  Sparkles,
+  Settings,
+  SlidersHorizontal,
   Target,
   Timer,
   Volume2,
@@ -20,12 +21,14 @@ import {
 } from 'lucide-react';
 import { ArenaBackground } from './components/ArenaBackground';
 import { CharacterAvatar } from './components/CharacterAvatar';
+import { type ChaosEventNotice, ChaosEventWindow } from './components/ChaosEventWindow';
 import {
   CardActivationOverlay,
   CardPlayEvent,
   DuelCard,
   FxSpeed,
   getFxDurationMs,
+  getHandGridClass,
   isPlayerAffectedByEvent,
   preloadCardFx3D,
   TargetImpactBadge,
@@ -35,7 +38,6 @@ import LanTable from './components/LanTable';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import RefluxRouletteView from './components/RefluxRouletteView';
-import { SharedAppNotice } from './components/SharedAppNotice';
 import ZeroRushView from './components/ZeroRushView';
 
 const MatchReplayModal = lazy(() => import('./components/MatchReplayModal'));
@@ -115,9 +117,9 @@ import { loadRefluxSave, RefluxSaveData } from './game/refluxMode';
 import {
   CHARACTERS,
   type CharacterId,
-  DUEL_OPPONENT_IDS,
   getDuelCpuCharacter,
   getMultiCpuCharacter,
+  pickRandomDuelCpuCharacterId,
 } from './game/characters';
 import {
   buildStartValueForRuleset,
@@ -148,7 +150,7 @@ import {
   syncBgmState,
 } from './game/soundFx';
 
-type StartFormat = GameFormat | 'lan';
+type StartFormat = GameFormat | 'lan' | 'solo';
 
 interface LanSession {
   roomCode: string;
@@ -174,13 +176,13 @@ interface GameState {
   format: GameFormat;
   duelMode: DuelMode;
   cpuDiff: CpuDifficulty;
-  cpuCharId?: CharacterId | 'auto';
+  cpuCharId?: CharacterId;
   ruleset: RulesetId;
   chaos: boolean;
   chaosSeed: number;
   chaosCountdown: number;
   pendingChaosEvent: ChaosTrigger | null;
-  lastChaosEvent: { kind: ChaosEventKind; turnNumber: number } | null;
+  lastChaosEvent: { kind: ChaosEventKind; turnNumber: number; detail?: string } | null;
   players: PlayerState[];
   firstPlayerIdx: number;
   lastChanceActive: boolean;
@@ -268,7 +270,6 @@ export default function App() {
   const [duelMode, setDuelMode] = useState<DuelMode>('cpu');
   const [duelMatchType, setDuelMatchType] = useState<'single' | 'bo3'>('single');
   const [cpuDiff, setCpuDiff] = useState<CpuDifficulty>('normal');
-  const [duelCpuCharId, setDuelCpuCharId] = useState<CharacterId | 'auto'>('auto');
   const [ruleset, setRuleset] = useState<RulesetId>('standard');
   const chaosMode = ruleset === 'chaos';
   const [playerCount, setPlayerCount] = useState<number>(4);
@@ -302,9 +303,10 @@ export default function App() {
     return 'normal';
   });
   const [showHowTo, setShowHowTo] = useState(false);
+  const [startModal, setStartModal] = useState<'format' | 'setup' | 'ruleset' | null>(null);
   const [showChat, setShowChat] = useState(false);
   const [chatEverOpened, setChatEverOpened] = useState(false);
-  const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [duelTargetSide, setDuelTargetSide] = useState<'self' | 'opp'>('self');
   const [showReplay, setShowReplay] = useState(false);
   const [skipHandoff, setSkipHandoff] = useState(false);
@@ -315,16 +317,13 @@ export default function App() {
   const [game, setGame] = useState<GameState | null>(null);
   const fxDurationMs = getFxDurationMs(fxSpeed);
 
-  const cycleFxSpeed = useCallback(() => {
-    setFxSpeed((prev) => {
-      const next: FxSpeed = prev === 'normal' ? 'fast' : prev === 'fast' ? 'off' : 'normal';
-      try {
-        window.localStorage.setItem('az_fx_speed', next);
-      } catch {
-        // Ignore storage restrictions
-      }
-      return next;
-    });
+  const selectFxSpeed = useCallback((next: FxSpeed) => {
+    setFxSpeed(next);
+    try {
+      window.localStorage.setItem('az_fx_speed', next);
+    } catch {
+      // Ignore storage restrictions
+    }
   }, []);
 
   // LAN / Wi-Fi room state (token kept strictly in React memory)
@@ -342,9 +341,21 @@ export default function App() {
   const [lanPreview, setLanPreview] = useState<LanRoomSummary | null>(null);
 
   const [activeFx, setActiveFx] = useState<CardPlayEvent | null>(null);
+  const [chaosNotice, setChaosNotice] = useState<ChaosEventNotice | null>(null);
+  const lastSeenChaosKeyRef = useRef<string | null>(null);
+  const chaosTimerRef = useRef<number | null>(null);
+
+  const dismissChaosNotice = useCallback(() => {
+    if (chaosTimerRef.current !== null) {
+      window.clearTimeout(chaosTimerRef.current);
+      chaosTimerRef.current = null;
+    }
+    setChaosNotice(null);
+  }, []);
 
   useEffect(() => {
-    setShowMobileMenu(false);
+    setShowSettings(false);
+    setStartModal(null);
   }, [screen]);
 
   useEffect(() => {
@@ -405,7 +416,7 @@ export default function App() {
         hitZero: ev.hitZero,
       });
 
-      speakCardAction(soundEnabled && voiceEnabled, {
+      speakCardAction(voiceEnabled, {
         kind: ev.kind,
         cardId: ev.cardId,
         actionDesc: ev.actionDesc,
@@ -451,6 +462,7 @@ export default function App() {
     clearPendingAI();
     if (resolveTimerRef.current !== null) window.clearTimeout(resolveTimerRef.current);
     if (fxTimerRef.current !== null) window.clearTimeout(fxTimerRef.current);
+    if (chaosTimerRef.current !== null) window.clearTimeout(chaosTimerRef.current);
   }, [clearPendingAI]);
 
   // Detect ?room=CODE, /room/CODE, or ?mode=lan invite link on load
@@ -695,14 +707,14 @@ export default function App() {
       matchCpuDiff: CpuDifficulty,
       seriesConfig?: SeriesState,
       rulesetOverride?: RulesetId,
-      cpuCharIdOverride?: CharacterId | 'auto'
+      cpuCharIdOverride?: CharacterId
     ) => {
       clearPendingAI();
       clearPendingResolve();
       setShowReplay(false);
       const count = matchFormat === 'duel' ? 2 : Math.min(6, Math.max(3, matchCount));
       const activeRuleset = rulesetOverride ?? ruleset;
-      const activeCpuCharId = cpuCharIdOverride ?? duelCpuCharId;
+      const activeCpuCharId: CharacterId = cpuCharIdOverride ?? pickRandomDuelCpuCharacterId();
       const ruleMeta = RULESETS[activeRuleset];
       const chaos = activeRuleset === 'chaos';
       const deck = buildDeck(count, activeRuleset);
@@ -835,13 +847,22 @@ export default function App() {
       });
       setScreen('game');
     },
-    [clearPendingAI, clearPendingResolve, duelCpuCharId, duelMatchType, ruleset, skipHandoff]
+    [clearPendingAI, clearPendingResolve, duelMatchType, ruleset, skipHandoff]
   );
 
   const startNewGame = useCallback(() => {
-    if (format === 'lan') return;
-    launchMatch(format, duelMode, playerCount, seats, cpuDiff, undefined, ruleset, duelCpuCharId);
-  }, [cpuDiff, duelCpuCharId, duelMode, format, launchMatch, playerCount, ruleset, seats]);
+    if (format === 'lan' || format === 'solo') return;
+    launchMatch(
+      format,
+      duelMode,
+      playerCount,
+      seats,
+      cpuDiff,
+      undefined,
+      ruleset,
+      pickRandomDuelCpuCharacterId(game?.cpuCharId)
+    );
+  }, [cpuDiff, duelMode, format, game?.cpuCharId, launchMatch, playerCount, ruleset, seats]);
 
   const restartPreviousGame = useCallback(() => {
     if (!game) {
@@ -868,7 +889,7 @@ export default function App() {
       game.cpuDiff,
       freshSeries,
       game.ruleset,
-      game.cpuCharId
+      pickRandomDuelCpuCharacterId(game.cpuCharId)
     );
   }, [game, launchMatch, seats, startNewGame]);
 
@@ -1253,7 +1274,7 @@ export default function App() {
           nextPlayersAfterChaos = res.players;
           nextDraw = res.drawPile;
           nextDiscard = res.discardPile;
-          nextLastChaosEvent = { kind: evKind, turnNumber: prev.turnNumber };
+          nextLastChaosEvent = { kind: evKind, turnNumber: prev.turnNumber, detail: res.detail };
           if (nextChaosCountdownVal <= 0) {
             nextChaosCountdownVal = nextChaosCountdown(evRng);
           }
@@ -1790,9 +1811,39 @@ export default function App() {
     [finalizeTurn, game, triggerCardFx]
   );
 
-  // Computer opponent turn effect (waits for active card animation & turn resolution to complete)
+  // Trigger centered Chaos Event popup once per Chaos event (after card FX & handoff curtain clear)
   useEffect(() => {
-    if (!game || game.gameOver || game.awaitingHandoff || game.isResolvingTurn || activeFx !== null) return;
+    const lce = game?.lastChaosEvent;
+    if (screen !== 'game' || !game || !lce) {
+      if (!lce) lastSeenChaosKeyRef.current = null;
+      dismissChaosNotice();
+      return;
+    }
+    if (game.gameOver || game.awaitingHandoff || activeFx !== null) return;
+    const key = `${lce.turnNumber}:${lce.kind}`;
+    if (key === lastSeenChaosKeyRef.current) return;
+    lastSeenChaosKeyRef.current = key;
+    setChaosNotice(lce);
+    triggerTone(220, 0.16, 'sawtooth', 0.055);
+    if (chaosTimerRef.current !== null) window.clearTimeout(chaosTimerRef.current);
+    chaosTimerRef.current = window.setTimeout(() => {
+      setChaosNotice(null);
+      chaosTimerRef.current = null;
+    }, 4000);
+  }, [activeFx, dismissChaosNotice, game, screen, triggerTone]);
+
+  // Computer opponent turn effect (waits for active card animation, chaos popup, & turn resolution to complete)
+  useEffect(() => {
+    if (
+      !game ||
+      game.gameOver ||
+      game.awaitingHandoff ||
+      game.isResolvingTurn ||
+      activeFx !== null ||
+      chaosNotice !== null
+    ) {
+      return;
+    }
     const active = game.players[game.turnIdx];
     if (!active.isCPU) return;
 
@@ -1818,7 +1869,7 @@ export default function App() {
     }, 550);
 
     return () => clearPendingAI();
-  }, [game, activeFx, clearPendingAI, executeDiscardPass, executePlay]);
+  }, [game, activeFx, chaosNotice, clearPendingAI, executeDiscardPass, executePlay]);
 
   const curActiveIsHuman = Boolean(
     game &&
@@ -1858,6 +1909,7 @@ export default function App() {
       !curActiveIsHuman ||
       game.isResolvingTurn ||
       activeFx !== null ||
+      chaosNotice !== null ||
       showHowTo ||
       showChat
     ) {
@@ -1877,6 +1929,7 @@ export default function App() {
     game?.playsRemaining,
     game?.isResolvingTurn,
     activeFx,
+    chaosNotice,
     showHowTo,
     showChat,
   ]);
@@ -1889,7 +1942,8 @@ export default function App() {
       game.gameOver ||
       game.awaitingHandoff ||
       game.isResolvingTurn ||
-      activeFx !== null
+      activeFx !== null ||
+      chaosNotice !== null
     ) {
       return;
     }
@@ -1918,13 +1972,22 @@ export default function App() {
     [triggerTone]
   );
 
-  const renderCard = (card: CardInstance, selectable: boolean, isSelected: boolean, compact = false) => (
+  const renderCard = (
+    card: CardInstance,
+    selectable: boolean,
+    isSelected: boolean,
+    compact = false,
+    fluidMobile = false,
+    denseMobile = false
+  ) => (
     <DuelCard
       key={card.uid}
       card={card}
       selectable={selectable}
       isSelected={isSelected}
       compact={compact}
+      fluidMobile={fluidMobile}
+      denseMobile={denseMobile}
       onSelectUid={handleSelectCardUid}
     />
   );
@@ -1971,7 +2034,7 @@ export default function App() {
                 type="button"
                 title={toneInfo.hint}
                 onClick={() => executePlay(card.uid, targetPlayer.idx, act)}
-                className={`btn-game-play min-h-[48px] flex-1 sm:flex-initial min-w-[144px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold border whitespace-nowrap ${toneInfo.className}`}
+                className={`btn-game-play min-h-[46px] flex-1 sm:flex-initial min-w-[120px] inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-sm font-bold border whitespace-nowrap ${toneInfo.className}`}
               >
                 <span>{act.label}</span>
                 <span className="font-mono-num text-xs opacity-90">
@@ -2038,16 +2101,15 @@ export default function App() {
       ? game.ruleset
       : screen === 'lan' && lanRoom
       ? (lanRoom.game?.ruleset ?? lanRoom.ruleset ?? (lanRoom.game?.chaos ?? lanRoom.chaos ? 'chaos' : 'standard'))
-      : screen === 'rush'
-      ? 'rift'
       : screen === 'reflux'
       ? 'chaos'
       : screen === 'daily'
       ? 'standard'
-      : format === 'lan'
+      : format === 'lan' || format === 'solo'
       ? 'standard'
       : ruleset;
 
+  const arenaTheme: RulesetId | 'rush' = screen === 'rush' ? 'rush' : activeArenaRuleset;
   const isChaosArena = activeArenaRuleset === 'chaos';
 
   const isInBattleScene =
@@ -2061,16 +2123,18 @@ export default function App() {
     screen === 'reflux'
       ? 'overflow'
       : screen === 'rush'
-      ? 'rift'
+      ? 'rush'
+      : screen === 'start' && format === 'solo'
+      ? 'solo'
       : activeArenaRuleset;
 
   useEffect(() => {
     syncBgmState(
-      soundEnabled && bgmEnabled && !isHandoffCurtainOpen,
+      bgmEnabled && !isHandoffCurtainOpen,
       battleBgmVariant,
       isInBattleScene ? 'battle' : 'menu'
     );
-  }, [battleBgmVariant, bgmEnabled, isHandoffCurtainOpen, isInBattleScene, soundEnabled]);
+  }, [battleBgmVariant, bgmEnabled, isHandoffCurtainOpen, isInBattleScene]);
 
   useEffect(() => {
     return () => {
@@ -2089,21 +2153,21 @@ export default function App() {
     if (!g.chaos || g.gameOver) return null;
     const lastEv = g.lastChaosEvent ? CHAOS_EVENTS[g.lastChaosEvent.kind] : null;
     return (
-      <div className="rounded-xl arena-panel-chaos border border-red-400/45 px-3.5 py-2 text-xs sm:text-sm text-red-100 flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2 font-bold">
-          <Flame className="w-4 h-4 text-red-400 shrink-0" />
+      <div className="rounded-xl arena-panel-chaos border border-red-400/45 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-sm text-red-100 flex items-center justify-between gap-2 flex-wrap shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 font-bold">
+          <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-400 shrink-0" />
           <span>
-            Chaos Turn in{' '}
+            Chaos in{' '}
             <span className="font-mono-num text-amber-300">
               {g.chaosCountdown} {g.chaosCountdown === 1 ? 'turn' : 'turns'}
             </span>
           </span>
           <span className="hidden sm:inline text-red-200/75 font-normal">
-            · Every 2 turns · 6-card limit
+            · Every 4 turns · 6-card limit
           </span>
         </div>
         {lastEv && g.lastChaosEvent && (
-          <div className="text-[11px] sm:text-xs text-red-100/90 truncate max-w-full">
+          <div className="text-[10.5px] sm:text-xs text-red-100/90 truncate max-w-full">
             Last T{g.lastChaosEvent.turnNumber}:{' '}
             <strong className="text-amber-200">
               {lastEv.sym} {lastEv.name}
@@ -2117,15 +2181,15 @@ export default function App() {
 
   return (
     <div
-      className={`relative min-h-[100dvh] text-slate-50 flex flex-col overflow-x-hidden ${
-        isChaosArena ? 'chaos-arena-surface' : 'felt-surface'
-      }`}
+      className={`relative text-slate-50 flex flex-col ${
+        isInBattleScene ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh] overflow-x-hidden'
+      } ${isChaosArena ? 'chaos-arena-surface' : 'felt-surface'}`}
     >
-      <ArenaBackground chaos={isChaosArena} ruleset={activeArenaRuleset} />
+      <ArenaBackground chaos={isChaosArena} ruleset={arenaTheme} />
 
       {/* Compact Single-Row Arena Top Bar */}
       <header
-        className={`sticky top-0 z-30 min-h-12 sm:min-h-14 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] px-3 sm:px-6 border-b flex items-center justify-between gap-2.5 sm:gap-6 ${
+        className={`sticky top-0 z-30 shrink-0 min-h-11 sm:min-h-14 py-1 sm:py-1.5 pt-[max(0.25rem,env(safe-area-inset-top))] px-2.5 sm:px-6 border-b flex items-center justify-between gap-2 sm:gap-6 ${
           isChaosArena
             ? 'bg-[#17040a]/95 border-red-400/25'
             : 'bg-[#061812]/95 border-white/10'
@@ -2175,9 +2239,7 @@ export default function App() {
                     ? 'text-red-300'
                     : rid === 'blitz'
                     ? 'text-amber-300'
-                    : rid === 'overdrive'
-                    ? 'text-violet-300'
-                    : 'text-cyan-300'
+                    : 'text-violet-300'
                 }`}
               >
                 <span aria-hidden="true">·</span>
@@ -2185,10 +2247,8 @@ export default function App() {
                   <Flame className="w-3.5 h-3.5 text-red-400" />
                 ) : rid === 'blitz' ? (
                   <Timer className="w-3.5 h-3.5 text-amber-300" />
-                ) : rid === 'overdrive' ? (
-                  <Zap className="w-3.5 h-3.5 text-violet-300" />
                 ) : (
-                  <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+                  <Zap className="w-3.5 h-3.5 text-violet-300" />
                 )}
                 <span>{meta.shortName}</span>
               </span>
@@ -2196,76 +2256,47 @@ export default function App() {
           })()}
         </div>
 
-        {/* Desktop Controls */}
-        <div className="hidden lg:flex items-center gap-2 shrink-0">
-          <PWAInstallButton variant="header" />
-          <button
-            type="button"
-            onClick={() => setSoundEnabled((s) => !s)}
-            className="btn-game-play min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold bg-white/8 border border-white/15 hover:bg-white/15 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
-          >
-            {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-amber-300" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
-            <span>Sound: {soundEnabled ? 'On' : 'Off'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={toggleBgm}
-            title="Toggle background music"
-            className="btn-game-play min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold bg-white/8 border border-white/15 hover:bg-white/15 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
-          >
-            <Music className={`w-3.5 h-3.5 ${soundEnabled && bgmEnabled ? 'text-emerald-300' : 'text-slate-400'}`} />
-            <span>BGM: {bgmEnabled ? 'On' : 'Off'}</span>
-          </button>
+        {/* Unified Compact Top Controls (Tutor + Single Settings Button) */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {
-              setVoiceEnabled((v) => {
-                const next = !v;
-                try {
-                  window.localStorage.setItem('az_voice_enabled', String(next));
-                } catch {
-                  // Ignore storage restrictions
-                }
-                return next;
-              });
+              setShowSettings(false);
+              setShowChat((c) => !c);
             }}
-            title="Toggle spoken voice announcements when cards are applied"
-            className="btn-game-play min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold bg-white/8 border border-white/15 hover:bg-white/15 whitespace-nowrap shrink-0"
-          >
-            Voice: {voiceEnabled ? 'On' : 'Off'}
-          </button>
-          <button
-            type="button"
-            onClick={cycleFxSpeed}
-            title="Adjust card animation speed"
-            className="btn-game-play min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold bg-white/8 border border-white/15 hover:bg-white/15 whitespace-nowrap shrink-0"
-          >
-            FX: {capitalize(fxSpeed)}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowHowTo(true)}
-            className="btn-game-play min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold bg-white/8 border border-white/15 hover:bg-white/15 whitespace-nowrap shrink-0"
-          >
-            How to Play
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowChat((c) => !c)}
-            className={`btn-game-play min-h-[40px] px-3 py-2 rounded-lg text-xs font-semibold border whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+            aria-label="Open Rules Tutor"
+            className={`btn-game-play min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
               showChat
-                ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                : 'bg-white/8 border-white/15 hover:bg-white/15'
+                ? 'bg-amber-500 text-slate-950 border-amber-400'
+                : 'bg-white/8 border-white/15 hover:bg-white/15 text-slate-100'
             }`}
           >
-            <MessageCircleQuestion className="w-3.5 h-3.5" />
+            <MessageCircleQuestion className="w-4 h-4 shrink-0" />
             <span>Tutor</span>
             {screen === 'lan' && lanRoom && lanRoom.sharedChat.length > 0 && (
-              <span className="font-mono-num text-[11px] text-amber-300 font-bold">
+              <span className="font-mono-num text-[11px] font-bold opacity-90">
                 ({lanRoom.sharedChat.length})
               </span>
             )}
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowChat(false);
+              setShowSettings((s) => !s);
+            }}
+            aria-label="Open Settings"
+            className={`btn-game-play min-w-[42px] min-h-[42px] px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold border inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+              showSettings
+                ? 'bg-amber-500 text-slate-950 border-amber-400'
+                : 'bg-white/8 border-white/15 hover:bg-white/15 text-slate-100'
+            }`}
+          >
+            <Settings className="w-4 h-4 shrink-0" />
+            <span className="hidden sm:inline">Settings</span>
+          </button>
+
           {screen === 'game' && (
             <button
               type="button"
@@ -2275,87 +2306,79 @@ export default function App() {
                 setGame(null);
                 setScreen('start');
               }}
-              className="btn-game-cta min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex btn-game-cta min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 whitespace-nowrap shrink-0 items-center"
             >
               New Game
             </button>
           )}
         </div>
-
-        {/* Mobile / Tablet Compact Controls (44px+ hit targets, single-row) */}
-        <div className="flex lg:hidden items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setSoundEnabled((s) => !s)}
-            aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-white/8 border border-white/15 active:scale-95 flex items-center justify-center"
-          >
-            {soundEnabled ? (
-              <Volume2 className="w-4 h-4 text-amber-300" />
-            ) : (
-              <VolumeX className="w-4 h-4 text-slate-400" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowMobileMenu(false);
-              setShowChat((c) => !c);
-            }}
-            aria-label="Open Rules Tutor"
-            className={`min-h-[44px] px-3 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 active:scale-95 whitespace-nowrap ${
-              showChat
-                ? 'bg-amber-500 text-slate-950 border-amber-400'
-                : 'bg-white/8 border-white/15 text-slate-100'
-            }`}
-          >
-            <MessageCircleQuestion className="w-4 h-4" />
-            <span>Tutor</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowMobileMenu((m) => !m)}
-            aria-label={showMobileMenu ? 'Close game menu' : 'Open game menu'}
-            className={`min-w-[44px] min-h-[44px] rounded-xl border active:scale-95 flex items-center justify-center ${
-              showMobileMenu
-                ? 'bg-amber-500 text-slate-950 border-amber-400'
-                : 'bg-white/8 border-white/15 text-slate-100'
-            }`}
-          >
-            {showMobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-        </div>
       </header>
 
-      {/* Mobile / Tablet Dropdown Control Sheet + Backdrop */}
-      {showMobileMenu && (
-        <>
+      {/* Unified Settings Modal */}
+      {showSettings && (
+        <div
+          onClick={() => setShowSettings(false)}
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Settings"
+        >
           <div
-            aria-hidden="true"
-            onClick={() => setShowMobileMenu(false)}
-            className="lg:hidden fixed inset-0 top-[calc(3rem+env(safe-area-inset-top))] sm:top-[calc(3.5rem+env(safe-area-inset-top))] z-35 bg-black/55"
-          />
-          <div
-            className={`lg:hidden fixed inset-x-0 top-[calc(3rem+env(safe-area-inset-top))] sm:top-[calc(3.5rem+env(safe-area-inset-top))] z-40 max-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain px-3.5 pt-2.5 pb-4 border-b border-white/15 shadow-2xl space-y-2.5 animate-sheet-down ${
-              isChaosArena ? 'bg-[#1a050b]/97' : 'bg-[#071a14]/97'
+            onClick={(e) => e.stopPropagation()}
+            className={`w-full max-w-sm max-h-[88dvh] overflow-y-auto overscroll-contain rounded-2xl border p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3.5 shadow-2xl animate-panel-in ${
+              isChaosArena ? 'bg-[#1a050b] border-red-400/30' : 'bg-[#0d3528] border-white/20'
             }`}
-            role="dialog"
-            aria-label="Game controls menu"
           >
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-extrabold text-white flex items-center gap-2">
+                <Settings className="w-4 h-4 text-amber-300" />
+                <span>Settings</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowSettings(false)}
+                aria-label="Close Settings"
+                className="min-w-[42px] min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setSoundEnabled((s) => !s)}
+                className="w-full min-h-[46px] px-3.5 py-2 rounded-xl bg-white/8 hover:bg-white/12 border border-white/15 flex items-center justify-between text-xs sm:text-sm font-bold"
+              >
+                <span className="inline-flex items-center gap-2 text-white">
+                  {soundEnabled ? (
+                    <Volume2 className="w-4 h-4 text-amber-300" />
+                  ) : (
+                    <VolumeX className="w-4 h-4 text-slate-400" />
+                  )}
+                  <span>Sound Effects</span>
+                </span>
+                <span className={soundEnabled ? 'text-emerald-300' : 'text-slate-400'}>
+                  {soundEnabled ? 'On' : 'Off'}
+                </span>
+              </button>
+
               <button
                 type="button"
                 onClick={toggleBgm}
-                className="min-h-[46px] px-3.5 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 active:scale-[0.98] border border-white/15 text-left flex items-center justify-between transition-all"
+                className="w-full min-h-[46px] px-3.5 py-2 rounded-xl bg-white/8 hover:bg-white/12 border border-white/15 flex items-center justify-between text-xs sm:text-sm font-bold"
               >
-                <span className="inline-flex items-center gap-1.5">
-                  <Music className={`w-3.5 h-3.5 ${soundEnabled && bgmEnabled ? 'text-emerald-300' : 'text-slate-400'}`} />
-                  <span>BGM Music</span>
+                <span className="inline-flex items-center gap-2 text-white">
+                  <Music
+                    className={`w-4 h-4 ${bgmEnabled ? 'text-emerald-300' : 'text-slate-400'}`}
+                  />
+                  <span>Background Music</span>
                 </span>
                 <span className={bgmEnabled ? 'text-emerald-300' : 'text-slate-400'}>
                   {bgmEnabled ? 'On' : 'Off'}
                 </span>
               </button>
+
               <button
                 type="button"
                 onClick={() => {
@@ -2369,290 +2392,625 @@ export default function App() {
                     return next;
                   });
                 }}
-                className="min-h-[46px] px-3.5 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 active:scale-[0.98] border border-white/15 text-left flex items-center justify-between transition-all"
+                className="w-full min-h-[46px] px-3.5 py-2 rounded-xl bg-white/8 hover:bg-white/12 border border-white/15 flex items-center justify-between text-xs sm:text-sm font-bold"
               >
-                <span>Voice Cards</span>
-                <span className={voiceEnabled ? 'text-amber-300' : 'text-slate-400'}>
+                <span className="text-white">Voice Announcements</span>
+                <span className={voiceEnabled ? 'text-emerald-300' : 'text-slate-400'}>
                   {voiceEnabled ? 'On' : 'Off'}
                 </span>
               </button>
-              <button
-                type="button"
-                onClick={cycleFxSpeed}
-                className="min-h-[46px] px-3.5 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 active:scale-[0.98] border border-white/15 text-left flex items-center justify-between transition-all"
-              >
-                <span>FX Speed</span>
-                <span className="text-amber-300">{capitalize(fxSpeed)}</span>
-              </button>
+
+              <div className="rounded-xl bg-white/8 border border-white/15 p-3 space-y-2">
+                <div className="text-xs sm:text-sm font-bold text-white">Card Animation Speed</div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['normal', 'fast', 'off'] as FxSpeed[]).map((spd) => (
+                    <button
+                      key={spd}
+                      type="button"
+                      onClick={() => selectFxSpeed(spd)}
+                      className={`min-h-[38px] rounded-lg text-xs font-bold border transition-all ${
+                        fxSpeed === spd
+                          ? 'bg-amber-500 text-slate-950 border-amber-400'
+                          : 'bg-black/30 text-slate-200 border-white/15 hover:bg-white/10'
+                      }`}
+                    >
+                      {capitalize(spd)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-white/10 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  setShowMobileMenu(false);
+                  setShowSettings(false);
                   setShowHowTo(true);
                 }}
-                className="min-h-[46px] px-3.5 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 active:scale-[0.98] border border-white/15 inline-flex items-center gap-2 transition-all"
+                className="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 border border-white/15 inline-flex items-center justify-center gap-1.5"
               >
                 <BookOpen className="w-4 h-4 text-amber-300" />
                 <span>How to Play</span>
               </button>
-              {screen === 'game' ? (
+              <PWAInstallButton variant="header" />
+              {screen === 'game' && (
                 <button
                   type="button"
                   onClick={() => {
-                    setShowMobileMenu(false);
+                    setShowSettings(false);
                     clearPendingAI();
                     clearPendingResolve();
                     setGame(null);
                     setScreen('start');
                   }}
-                  className="min-h-[46px] px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 inline-flex items-center justify-center gap-1.5 transition-all"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 inline-flex items-center justify-center gap-1.5"
                 >
                   <RotateCcw className="w-4 h-4" />
-                  <span>Exit to Menu</span>
+                  <span>Exit to Main Menu</span>
                 </button>
-              ) : (
-                <PWAInstallButton variant="header" />
               )}
-              {screen === 'game' && <PWAInstallButton variant="header" />}
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {/* Start Screen */}
-      {screen === 'start' && (
-        <main className="relative z-10 flex-1 flex items-center justify-center px-2.5 sm:px-6 py-3 sm:py-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <section className={`w-full max-w-5xl rounded-2xl border p-3.5 sm:p-6 lg:p-7 shadow-2xl animate-panel-in ${
-            isChaosArena ? 'arena-panel-chaos border-red-400/35' : 'arena-panel border-white/15'
-          }`}>
-            <div className="mb-4 sm:mb-5">
-              <div className="text-[11px] sm:text-xs font-semibold text-amber-300 tracking-wide mb-1">
-                Mathematical Formula Duel · Δ Blitz · Chain Rule 2× · Complex Plane · Chaos · Overflow Theorem
-              </div>
-              <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-white text-balance">
-                | Zero |
-              </h1>
-              <p className="text-slate-300 text-xs sm:text-base leading-relaxed max-w-2xl mt-1.5 sm:mt-2">
-                Play numbers, constants, and calculus cards to steer your Target Number to exact{' '}
-                <strong className="text-white">0</strong>. Players who reach 0 are safe—only the{' '}
-                <strong className="text-white">last player left to zero loses</strong> (or the farthest from 0 if the draw pile empties).
-              </p>
-            </div>
+      {screen === 'start' && (() => {
+        const formatTitle =
+          format === 'duel'
+            ? 'Duel (1v1)'
+            : format === 'multi'
+            ? `Same-Device (${playerCount}P)`
+            : format === 'lan'
+            ? 'LAN / Wi-Fi'
+            : 'Solo & Arcade';
+        const formatSub =
+          format === 'duel'
+            ? '2 players · CPU or pass-and-play'
+            : format === 'multi'
+            ? '3–6 players on one screen'
+            : format === 'lan'
+            ? 'Play across phones & laptops'
+            : 'Overflow Theorem · Series Sprint · Daily Zero';
 
-            {/* Format Selector: Duel vs Pass-and-Play Multiplayer vs LAN / Wi-Fi */}
-            <div className="mb-4 sm:mb-5">
-              <span className="block text-xs font-semibold text-slate-300 mb-2">Choose Game Format</span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
-                <button
-                  type="button"
-                  onClick={() => setFormat('duel')}
-                  className={`btn-game-choice min-h-[58px] text-left p-3 sm:p-4 rounded-xl border ${
-                    format === 'duel'
-                      ? 'bg-amber-500/15 border-amber-400 text-white shadow-[0_0_20px_rgba(245,158,11,0.16)]'
-                      : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
-                  }`}
-                >
-                  <span className="block font-display font-bold text-base mb-0.5">Duel Mode (1v1)</span>
-                  <span className="block text-xs text-slate-300">
-                    2 players vs CPU or pass-and-play on one device.
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFormat('multi')}
-                  className={`btn-game-choice min-h-[58px] text-left p-3 sm:p-4 rounded-xl border ${
-                    format === 'multi'
-                      ? 'bg-amber-500/15 border-amber-400 text-white shadow-[0_0_20px_rgba(245,158,11,0.16)]'
-                      : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
-                  }`}
-                >
-                  <span className="block font-display font-bold text-base mb-0.5">Same-Device (3–6)</span>
-                  <span className="block text-xs text-slate-300">
-                    Pass-and-play or CPU bots on one screen.
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFormat('lan')}
-                  className={`btn-game-choice min-h-[58px] text-left p-3 sm:p-4 rounded-xl border ${
-                    format === 'lan'
-                      ? 'bg-amber-500/15 border-amber-400 text-white shadow-[0_0_20px_rgba(245,158,11,0.16)]'
-                      : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5 font-display font-bold text-base mb-0.5">
-                    <Wifi className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span>LAN / Wi-Fi (2–6)</span>
-                  </span>
-                  <span className="block text-xs text-slate-300">
-                    Play across phones &amp; laptops using one room link.
-                  </span>
-                </button>
-              </div>
-            </div>
+        const multiCpuCount = seats.slice(0, playerCount).filter((s) => s.isCPU).length;
+        const setupTitle =
+          format === 'duel'
+            ? duelMode === 'cpu'
+              ? '1P vs Random CPU'
+              : '2P Same Device'
+            : `${playerCount} Players`;
+        const setupSub =
+          format === 'duel'
+            ? `${duelMode === 'cpu' ? `${capitalize(cpuDiff)} · ` : ''}${
+                duelMatchType === 'bo3' ? 'Best of 3' : 'Single Game'
+              }`
+            : multiCpuCount > 0
+            ? `${multiCpuCount} CPU (${capitalize(cpuDiff)}) · ${playerCount - multiCpuCount} Human`
+            : 'All Human · Pass-and-play';
 
-            {/* Duel Mode Options */}
-            {format === 'duel' && (
-              <div className="mb-4 sm:mb-5 space-y-3 sm:space-y-4">
+        const activeRulesetMeta = RULESETS[ruleset];
+        const showMatchSelectors = format !== 'lan' && format !== 'solo';
+
+        return (
+          <main className="relative z-10 flex-1 flex items-center justify-center px-3 sm:px-6 py-3 sm:py-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <section
+              className={`w-full max-w-3xl rounded-2xl border p-4 sm:p-6 shadow-2xl animate-panel-in space-y-4 sm:space-y-5 ${
+                isChaosArena ? 'arena-panel-chaos border-red-400/35' : 'arena-panel border-white/15'
+              }`}
+            >
+              {/* Clean Header */}
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="block text-xs font-semibold text-slate-300 mb-2">Choose Opponent</span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+                  <div className="text-[11px] sm:text-xs font-semibold text-amber-300 tracking-wide mb-0.5">
+                    Mathematical Formula Duel
+                  </div>
+                  <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white">
+                    | Zero |
+                  </h1>
+                  <p className="text-slate-300 text-xs sm:text-sm leading-relaxed mt-1 max-w-xl">
+                    Steer your Target Number to exact <strong className="text-white">0</strong> — reach 0 to stay safe;{' '}
+                    <strong className="text-white">last player to zero loses</strong>.
+                  </p>
+                </div>
+              </div>
+
+              {/* Compact Selector Buttons (Progressive Disclosure) */}
+              <div className={`grid grid-cols-1 ${showMatchSelectors ? 'sm:grid-cols-3' : ''} gap-2.5`}>
+                <button
+                  type="button"
+                  onClick={() => setStartModal('format')}
+                  className="btn-game-choice min-h-[58px] text-left p-3 sm:p-3.5 rounded-xl bg-white/6 hover:bg-white/10 border border-white/15 flex items-center justify-between gap-2.5"
+                >
+                  <div className="min-w-0">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-300/90">
+                      Game Format
+                    </span>
+                    <span className="flex items-center gap-1.5 font-display font-bold text-sm sm:text-base text-white truncate mt-0.5">
+                      {format === 'lan' && <Wifi className="w-4 h-4 text-amber-400 shrink-0" />}
+                      {format === 'solo' && <Atom className="w-4 h-4 text-rose-400 shrink-0" />}
+                      <span className="truncate">{formatTitle}</span>
+                    </span>
+                    <span className="block text-[11px] text-slate-300 truncate">{formatSub}</span>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+
+                {showMatchSelectors && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setStartModal('setup')}
+                      className="btn-game-choice min-h-[58px] text-left p-3 sm:p-3.5 rounded-xl bg-white/6 hover:bg-white/10 border border-white/15 flex items-center justify-between gap-2.5"
+                    >
+                      <div className="min-w-0">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-300/90">
+                          Match Setup
+                        </span>
+                        <span className="flex items-center gap-1.5 font-display font-bold text-sm sm:text-base text-white truncate mt-0.5">
+                          <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                          <span className="truncate">{setupTitle}</span>
+                        </span>
+                        <span className="block text-[11px] text-slate-300 truncate">{setupSub}</span>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setStartModal('ruleset')}
+                      className={`btn-game-choice min-h-[58px] text-left p-3 sm:p-3.5 rounded-xl border flex items-center justify-between gap-2.5 ${
+                        ruleset === 'chaos'
+                          ? 'bg-red-500/15 border-red-400/50 hover:bg-red-500/20'
+                          : ruleset === 'blitz'
+                          ? 'bg-amber-500/15 border-amber-400/50 hover:bg-amber-500/20'
+                          : ruleset === 'overdrive'
+                          ? 'bg-violet-500/15 border-violet-400/50 hover:bg-violet-500/20'
+                          : 'bg-white/6 border-white/15 hover:bg-white/10'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-300/90">
+                          Ruleset
+                        </span>
+                        <span className="flex items-center gap-1.5 font-display font-bold text-sm sm:text-base text-white truncate mt-0.5">
+                          {ruleset === 'chaos' && <Flame className="w-3.5 h-3.5 text-red-400 shrink-0" />}
+                          {ruleset === 'blitz' && <Timer className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
+                          {ruleset === 'overdrive' && <Zap className="w-3.5 h-3.5 text-violet-300 shrink-0" />}
+                          <span className="truncate">{activeRulesetMeta.shortName}</span>
+                        </span>
+                        <span className="block text-[11px] text-slate-300 truncate">
+                          {activeRulesetMeta.badgeText}
+                        </span>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* LAN / Wi-Fi Mode Panel (shown when LAN format is active) */}
+              {format === 'lan' && (
+                <div className="space-y-3">
+                  {lanPreview && (
+                    <div className="rounded-xl bg-emerald-950/60 border border-emerald-400/45 px-4 py-2.5 text-xs text-emerald-100">
+                      Invite detected for Room <strong className="font-mono-num">{lanPreview.code}</strong> ·{' '}
+                      {lanPreview.playerCount}/{lanPreview.maxPlayers} players (
+                      {lanPreview.seatNames.join(', ')})
+                    </div>
+                  )}
+
+                  {lanFormError && (
+                    <div className="rounded-xl bg-red-500/20 border border-red-400/55 px-4 py-2.5 text-sm font-semibold text-red-100">
+                      {lanFormError}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="rounded-xl bg-white/5 border border-white/15 p-3.5 space-y-2.5">
+                      <div>
+                        <h2 className="font-display font-bold text-sm sm:text-base text-white">Host a Room</h2>
+                        <p className="text-xs text-slate-300">Create a room code to play on Wi-Fi.</p>
+                      </div>
+                      <input
+                        type="text"
+                        value={lanHostName}
+                        onChange={(e) => setLanHostName(e.target.value)}
+                        maxLength={20}
+                        placeholder="Your Name"
+                        aria-label="Host Name"
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-black/35 border border-white/15 text-base sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-400"
+                      />
+                      <button
+                        type="button"
+                        disabled={lanBusy}
+                        onClick={() => void createLanRoom()}
+                        className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 text-slate-950 font-bold text-sm transition-all"
+                      >
+                        {lanBusy ? 'Creating…' : 'Create LAN Room'}
+                      </button>
+                    </div>
+
+                    <div className="rounded-xl bg-white/5 border border-white/15 p-3.5 space-y-2.5">
+                      <div>
+                        <h2 className="font-display font-bold text-sm sm:text-base text-white">Join a Room</h2>
+                        <p className="text-xs text-slate-300">Enter the 4-character Room Code.</p>
+                      </div>
+                      <div className="grid grid-cols-[1fr_96px] gap-2">
+                        <input
+                          type="text"
+                          value={lanJoinName}
+                          onChange={(e) => setLanJoinName(e.target.value)}
+                          maxLength={20}
+                          placeholder="Your Name"
+                          aria-label="Join Name"
+                          className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-black/35 border border-white/15 text-base sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-400"
+                        />
+                        <input
+                          type="text"
+                          value={lanJoinCode}
+                          onChange={(e) => setLanJoinCode(e.target.value.toUpperCase())}
+                          maxLength={6}
+                          placeholder="K7M2"
+                          aria-label="Room Code"
+                          className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-black/35 border border-white/15 text-base sm:text-sm font-mono-num uppercase text-amber-200 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={lanBusy}
+                        onClick={() => void joinLanRoom()}
+                        className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 active:scale-[0.98] disabled:opacity-50 text-white font-bold text-sm transition-all"
+                      >
+                        {lanBusy ? 'Joining…' : 'Join Room'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Solo & Arcade Mode Panel (shown when Solo format is active) */}
+              {format === 'solo' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setScreen('reflux')}
+                    className="btn-game-choice min-h-[84px] text-left p-3.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-400/50 flex flex-col justify-between gap-1.5 shadow-[0_6px_18px_rgba(244,63,94,0.18)]"
+                  >
+                    <div className="flex items-center justify-between gap-2 w-full">
+                      <span className="inline-flex items-center gap-1.5 font-display font-bold text-sm sm:text-base text-white">
+                        <Atom className="w-4 h-4 text-rose-300 shrink-0" />
+                        <span>Overflow Theorem</span>
+                      </span>
+                      <span className="font-mono-num text-[11px] font-bold text-rose-200">
+                        R{refluxSave.level}
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-rose-100/85 leading-snug">
+                      Permute formula terms to overload math rivals.
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setScreen('rush')}
+                    className="btn-game-choice min-h-[84px] text-left p-3.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-400/50 flex flex-col justify-between gap-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 w-full">
+                      <span className="inline-flex items-center gap-1.5 font-display font-bold text-sm sm:text-base text-white">
+                        <Clock className="w-4 h-4 text-cyan-300 shrink-0" />
+                        <span>Series Sprint</span>
+                      </span>
+                      {rushBest && rushBest.bestScore > 0 && (
+                        <span className="font-mono-num text-[11px] font-bold text-cyan-200">
+                          Best {rushBest.bestScore}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] text-cyan-100/85 leading-snug">
+                      Clear escalating targets in a 60s timed sprint.
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setScreen('daily')}
+                    className="btn-game-choice min-h-[84px] text-left p-3.5 rounded-xl bg-emerald-700/25 hover:bg-emerald-700/35 border border-emerald-400/50 flex flex-col justify-between gap-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 w-full">
+                      <span className="inline-flex items-center gap-1.5 font-display font-bold text-sm sm:text-base text-white">
+                        <Calendar className="w-4 h-4 text-emerald-300 shrink-0" />
+                        <span>Daily Zero</span>
+                      </span>
+                      {dailyBest !== null && (
+                        <span className="font-mono-num text-[11px] font-bold text-emerald-200">
+                          {dailyBest} cards
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] text-emerald-100/85 leading-snug">
+                      Solve today&apos;s seeded puzzle in fewest cards.
+                    </span>
+                  </button>
+                </div>
+              )}
+
+              {/* Primary Start Match CTA */}
+              {showMatchSelectors && (
+                <button
+                  type="button"
+                  onClick={startNewGame}
+                  className={`btn-game-cta w-full min-h-[52px] px-7 py-3 rounded-xl font-display font-extrabold text-base sm:text-lg ${
+                    ruleset === 'chaos'
+                      ? 'bg-red-500 hover:bg-red-400 text-white shadow-[0_8px_24px_rgba(239,68,68,0.38)]'
+                      : ruleset === 'overdrive'
+                      ? 'bg-violet-500 hover:bg-violet-400 text-white shadow-[0_8px_24px_rgba(167,139,250,0.32)]'
+                      : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-[0_8px_24px_rgba(245,158,11,0.3)]'
+                  }`}
+                >
+                  {ruleset === 'standard' ? 'Start Match' : `Start ${RULESETS[ruleset].shortName} Match`}
+                </button>
+              )}
+
+              {/* Quiet Utility Footer */}
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowHowTo(true)}
+                  className="btn-game-play min-h-[40px] px-3.5 py-2 rounded-xl bg-white/8 hover:bg-white/15 border border-white/12 font-semibold text-xs text-slate-200 whitespace-nowrap"
+                >
+                  How to Play
+                </button>
+                <PWAInstallButton variant="start" />
+                <a
+                  href="/absolute-zero.html"
+                  download="absolute-zero.html"
+                  title="Classic 32-card Duel & Same-Device standalone HTML; install app for all modes"
+                  className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/12 font-semibold text-xs text-slate-300 inline-flex items-center whitespace-nowrap"
+                >
+                  Classic Offline HTML
+                </a>
+              </div>
+            </section>
+          </main>
+        );
+      })()}
+
+      {/* Start Screen Focused Picker Modals */}
+      {screen === 'start' && startModal === 'format' && (
+        <div
+          onClick={() => setStartModal(null)}
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md max-h-[88dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#0d3528] border border-white/20 p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3 shadow-2xl animate-panel-in"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-bold text-white">Choose Game Format</h2>
+              <button
+                type="button"
+                onClick={() => setStartModal(null)}
+                aria-label="Close"
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-white/8 hover:bg-white/15 flex items-center justify-center text-slate-300"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setFormat('duel');
+                  setStartModal(null);
+                }}
+                className={`btn-game-choice w-full min-h-[58px] text-left p-3.5 rounded-xl border ${
+                  format === 'duel'
+                    ? 'bg-amber-500/20 border-amber-400 text-white'
+                    : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                }`}
+              >
+                <span className="block font-display font-bold text-base mb-0.5">Duel Mode (1v1)</span>
+                <span className="block text-xs text-slate-300">
+                  2 players vs randomized CPU rival or pass-and-play on one device.
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFormat('multi');
+                  setStartModal(null);
+                }}
+                className={`btn-game-choice w-full min-h-[58px] text-left p-3.5 rounded-xl border ${
+                  format === 'multi'
+                    ? 'bg-amber-500/20 border-amber-400 text-white'
+                    : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                }`}
+              >
+                <span className="block font-display font-bold text-base mb-0.5">Same-Device (3–6)</span>
+                <span className="block text-xs text-slate-300">
+                  Pass-and-play or CPU bots on one shared screen.
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFormat('lan');
+                  setStartModal(null);
+                }}
+                className={`btn-game-choice w-full min-h-[58px] text-left p-3.5 rounded-xl border ${
+                  format === 'lan'
+                    ? 'bg-amber-500/20 border-amber-400 text-white'
+                    : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 font-display font-bold text-base mb-0.5">
+                  <Wifi className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>LAN / Wi-Fi (2–6)</span>
+                </span>
+                <span className="block text-xs text-slate-300">
+                  Play across phones &amp; laptops using one room code.
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFormat('solo');
+                  setStartModal(null);
+                }}
+                className={`btn-game-choice w-full min-h-[58px] text-left p-3.5 rounded-xl border ${
+                  format === 'solo'
+                    ? 'bg-amber-500/20 border-amber-400 text-white'
+                    : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 font-display font-bold text-base mb-0.5">
+                  <Atom className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>Solo &amp; Arcade (1P)</span>
+                </span>
+                <span className="block text-xs text-slate-300">
+                  Overflow Theorem, Series Sprint &amp; Daily Zero challenges.
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {screen === 'start' && startModal === 'setup' && (
+        <div
+          onClick={() => setStartModal(null)}
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[88dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#0d3528] border border-white/20 p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-4 shadow-2xl animate-panel-in"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-bold text-white">
+                {format === 'duel' ? 'Duel Setup' : 'Same-Device Setup'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setStartModal(null)}
+                aria-label="Close"
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-white/8 hover:bg-white/15 flex items-center justify-center text-slate-300"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {format === 'duel' && (
+              <div className="space-y-3.5">
+                <div>
+                  <span className="block text-xs font-semibold text-slate-300 mb-1.5">Opponent</span>
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setDuelMode('cpu')}
-                      className={`btn-game-choice min-h-[54px] text-left p-3 sm:p-4 rounded-xl border ${
+                      className={`btn-game-choice min-h-[54px] text-left p-3 rounded-xl border ${
                         duelMode === 'cpu'
-                          ? 'bg-amber-500/15 border-amber-400 text-white'
+                          ? 'bg-amber-500/20 border-amber-400 text-white'
                           : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
                       }`}
                     >
-                      <span className="block font-bold text-sm sm:text-base mb-0.5">1 Player vs Computer</span>
-                      <span className="block text-xs text-slate-300">
-                        Face an automated opponent with all cards unlocked.
-                      </span>
+                      <span className="block font-bold text-sm mb-0.5">1P vs Computer</span>
+                      <span className="block text-[11px] text-slate-300">Randomized CPU rival</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setDuelMode('pvp')}
-                      className={`btn-game-choice min-h-[54px] text-left p-3 sm:p-4 rounded-xl border ${
+                      className={`btn-game-choice min-h-[54px] text-left p-3 rounded-xl border ${
                         duelMode === 'pvp'
-                          ? 'bg-amber-500/15 border-amber-400 text-white'
+                          ? 'bg-amber-500/20 border-amber-400 text-white'
                           : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
                       }`}
                     >
-                      <span className="block font-bold text-sm sm:text-base mb-0.5">2 Players (Same Device)</span>
-                      <span className="block text-xs text-slate-300">
-                        Pass-and-play with optional turn handoff privacy curtain.
-                      </span>
+                      <span className="block font-bold text-sm mb-0.5">2P Same Device</span>
+                      <span className="block text-[11px] text-slate-300">Pass-and-play</span>
                     </button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <span className="block text-xs font-semibold text-slate-300 mb-1.5">Match Length</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        { id: 'single', label: 'Single Game' },
+                        { id: 'bo3', label: 'Best of 3' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setDuelMatchType(opt.id)}
+                        className={`btn-game-choice min-h-[44px] px-3 py-2 rounded-xl text-sm font-bold border ${
+                          duelMatchType === opt.id
+                            ? 'bg-amber-500 text-slate-950 border-amber-400'
+                            : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {duelMode === 'cpu' && (
                   <div>
-                    <span className="block text-xs font-semibold text-slate-300 mb-2">Match Length</span>
-                    <div className="grid grid-cols-2 gap-2">
-                      {(
-                        [
-                          { id: 'single', label: 'Single Game' },
-                          { id: 'bo3', label: 'Best of 3' },
-                        ] as const
-                      ).map((opt) => (
+                    <span className="block text-xs font-semibold text-slate-300 mb-1.5">CPU Difficulty</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(['easy', 'normal', 'hard'] as const).map((lvl) => (
                         <button
-                          key={opt.id}
+                          key={lvl}
                           type="button"
-                          onClick={() => setDuelMatchType(opt.id)}
-                          className={`btn-game-choice min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border whitespace-nowrap ${
-                            duelMatchType === opt.id
+                          onClick={() => setCpuDiff(lvl)}
+                          className={`btn-game-choice min-h-[44px] px-3 py-2 rounded-xl text-sm font-bold border ${
+                            cpuDiff === lvl
                               ? 'bg-amber-500 text-slate-950 border-amber-400'
                               : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
                           }`}
                         >
-                          {opt.label}
+                          {capitalize(lvl)}
                         </button>
                       ))}
                     </div>
                   </div>
-
-                  {duelMode === 'cpu' && (
-                    <div className="space-y-3">
-                      <div>
-                        <span className="block text-xs font-semibold text-slate-300 mb-2">CPU Difficulty</span>
-                        <div className="grid grid-cols-3 gap-2">
-                          {(['easy', 'normal', 'hard'] as const).map((lvl) => (
-                            <button
-                              key={lvl}
-                              type="button"
-                              onClick={() => setCpuDiff(lvl)}
-                              className={`btn-game-choice min-h-[44px] px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold border whitespace-nowrap ${
-                                cpuDiff === lvl
-                                  ? 'bg-amber-500 text-slate-950 border-amber-400'
-                                  : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
-                              }`}
-                            >
-                              {capitalize(lvl)}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div>
-                        <span className="block text-xs font-semibold text-slate-300 mb-2">
-                          CPU Opponent Avatar
-                        </span>
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setDuelCpuCharId('auto')}
-                            className={`btn-game-choice min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold border ${
-                              duelCpuCharId === 'auto'
-                                ? 'bg-amber-500 text-slate-950 border-amber-400'
-                                : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
-                            }`}
-                          >
-                            Auto ({getDuelCpuCharacter(cpuDiff).name.split(' ')[0]})
-                          </button>
-                          {DUEL_OPPONENT_IDS.map((id) => {
-                            const ch = CHARACTERS[id];
-                            const selected = duelCpuCharId === id;
-                            return (
-                              <button
-                                key={id}
-                                type="button"
-                                onClick={() => setDuelCpuCharId(id)}
-                                className={`btn-game-choice min-h-[44px] pl-1.5 pr-3 py-1 rounded-xl text-xs font-bold border inline-flex items-center gap-2 ${
-                                  selected
-                                    ? 'bg-sky-400/20 text-white border-sky-300 ring-1 ring-sky-300/60'
-                                    : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
-                                }`}
-                              >
-                                <CharacterAvatar
-                                  characterId={id}
-                                  size="sm"
-                                  mood={selected ? 'acting' : 'idle'}
-                                />
-                                <span>{ch.name}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                )}
               </div>
             )}
 
-            {/* Multiplayer Options (3-6 players) */}
             {format === 'multi' && (
-              <div className="mb-6 space-y-4">
+              <div className="space-y-3.5">
                 <div>
-                  <span className="block text-xs font-semibold text-slate-300 mb-2">
+                  <span className="block text-xs font-semibold text-slate-300 mb-1.5">
                     Number of Players (3–6) · {playerCount - 1} card sets
                   </span>
-                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                  <div className="grid grid-cols-4 gap-2">
                     {[3, 4, 5, 6].map((n) => (
                       <button
                         key={n}
                         type="button"
                         onClick={() => setPlayerCount(n)}
-                        className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold border transition-all active:scale-[0.98] whitespace-nowrap ${
+                        className={`min-h-[44px] px-2 py-2 rounded-xl text-sm font-bold border transition-all active:scale-[0.98] ${
                           playerCount === n
                             ? 'bg-amber-500 text-slate-950 border-amber-400'
                             : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
                         }`}
                       >
-                        {n} Players
+                        {n}P
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div>
-                  <span className="block text-xs font-semibold text-slate-300 mb-2">
-                    Player Seats (tap seat to toggle Human / CPU)
+                  <span className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Player Seats (tap seat to toggle Human / COM)
                   </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {seats.slice(0, playerCount).map((seat, idx) => {
                       const cpuChar = seat.isCPU ? getMultiCpuCharacter(idx) : null;
                       return (
@@ -2660,9 +3018,9 @@ export default function App() {
                           key={seat.name}
                           type="button"
                           onClick={() => toggleSeatType(idx)}
-                          className="min-h-[54px] flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-left active:scale-[0.98] transition-all"
+                          className="min-h-[50px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-left active:scale-[0.98] transition-all"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
                             {cpuChar && <CharacterAvatar characterId={cpuChar.id} size="sm" />}
                             <div className="min-w-0">
                               <span className="block text-sm font-semibold text-white truncate">
@@ -2686,14 +3044,14 @@ export default function App() {
 
                 {seats.slice(0, playerCount).some((s) => s.isCPU) && (
                   <div>
-                    <span className="block text-xs font-semibold text-slate-300 mb-2">CPU Difficulty</span>
-                    <div className="grid grid-cols-3 gap-2 max-w-sm">
+                    <span className="block text-xs font-semibold text-slate-300 mb-1.5">CPU Difficulty</span>
+                    <div className="grid grid-cols-3 gap-2">
                       {(['easy', 'normal', 'hard'] as const).map((lvl) => (
                         <button
                           key={lvl}
                           type="button"
                           onClick={() => setCpuDiff(lvl)}
-                          className={`min-h-[44px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all active:scale-[0.98] whitespace-nowrap ${
+                          className={`min-h-[44px] px-3 py-2 rounded-xl text-sm font-bold border transition-all active:scale-[0.98] ${
                             cpuDiff === lvl
                               ? 'bg-amber-500 text-slate-950 border-amber-400'
                               : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
@@ -2708,230 +3066,86 @@ export default function App() {
               </div>
             )}
 
-            {/* Ruleset Selector (Standard, Blitz, Overdrive, Complex Rift, Chaos) */}
-            {format !== 'lan' && (
-              <div className="mb-4 sm:mb-5">
-                <span className="block text-xs font-semibold text-slate-300 mb-2">Choose Ruleset</span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
-                  {RULESET_LIST.map((mode) => {
-                    const selected = ruleset === mode.id;
-                    const activeClasses =
-                      mode.id === 'chaos'
-                        ? 'bg-red-500/20 border-red-400 text-white shadow-[0_0_24px_rgba(239,68,68,0.24)]'
-                        : mode.id === 'blitz'
-                        ? 'bg-amber-500/20 border-amber-400 text-white shadow-[0_0_20px_rgba(245,158,11,0.2)]'
-                        : mode.id === 'overdrive'
-                        ? 'bg-violet-500/20 border-violet-400 text-white shadow-[0_0_20px_rgba(167,139,250,0.2)]'
-                        : mode.id === 'rift'
-                        ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-[0_0_20px_rgba(34,211,238,0.2)]'
-                        : 'bg-amber-500/15 border-amber-400 text-white';
+            <button
+              type="button"
+              onClick={() => setStartModal(null)}
+              className="w-full min-h-[46px] px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
 
-                    return (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        onClick={() => setRuleset(mode.id)}
-                        className={`btn-game-choice min-h-[64px] text-left p-3 sm:p-3.5 rounded-xl border ${
-                          selected
-                            ? activeClasses
-                            : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
-                        }`}
-                      >
-                        <span className="flex items-center justify-between gap-2 mb-1">
-                          <span className="flex items-center gap-1.5 font-display font-bold text-sm sm:text-base min-w-0">
-                            {mode.id === 'chaos' && <Flame className="w-4 h-4 text-red-400 shrink-0" />}
-                            {mode.id === 'blitz' && <Timer className="w-4 h-4 text-amber-300 shrink-0" />}
-                            {mode.id === 'overdrive' && <Zap className="w-4 h-4 text-violet-300 shrink-0" />}
-                            {mode.id === 'rift' && <Sparkles className="w-4 h-4 text-cyan-300 shrink-0" />}
-                            <span className="truncate">{mode.name}</span>
-                          </span>
-                          <span className="text-[11px] font-mono-num font-bold text-amber-200/90 inline-flex items-center gap-1 shrink-0">
-                            <Timer className="w-3 h-3" />
-                            <span>
-                              {mode.turnTimerSec}s{mode.playsPerTurn > 1 ? '/play' : ''}
-                            </span>
-                          </span>
-                        </span>
-                        <span className="block text-xs text-slate-300 leading-snug">
-                          {mode.description}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* LAN / Wi-Fi Mode Panel */}
-            {format === 'lan' && (
-              <div className="mb-6 space-y-4">
-                <SharedAppNotice />
-
-                {lanPreview && (
-                  <div className="rounded-xl bg-emerald-950/60 border border-emerald-400/45 px-4 py-3 text-xs text-emerald-100">
-                    Invite detected for Room <strong className="font-mono-num">{lanPreview.code}</strong> ·{' '}
-                    {lanPreview.playerCount}/{lanPreview.maxPlayers} players (
-                    {lanPreview.seatNames.join(', ')})
-                  </div>
-                )}
-
-                {lanFormError && (
-                  <div className="rounded-xl bg-red-500/20 border border-red-400/55 px-4 py-2.5 text-sm font-semibold text-red-100">
-                    {lanFormError}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                  {/* Host a Room */}
-                  <div className="rounded-xl bg-white/5 border border-white/15 p-4 space-y-3">
-                    <div>
-                      <h2 className="font-display font-bold text-base text-white">Host a Room</h2>
-                      <p className="text-xs text-slate-300">
-                        Create a room and share the link or code with players on your Wi-Fi.
-                      </p>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-300 mb-1">Your Name</label>
-                      <input
-                        type="text"
-                        value={lanHostName}
-                        onChange={(e) => setLanHostName(e.target.value)}
-                        maxLength={20}
-                        placeholder="Player 1"
-                        className="w-full min-h-[46px] px-3.5 py-2 rounded-xl bg-black/35 border border-white/15 text-base sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-400"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      disabled={lanBusy}
-                      onClick={() => void createLanRoom()}
-                      className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50 text-slate-950 font-bold text-sm transition-all"
-                    >
-                      {lanBusy ? 'Creating…' : 'Create LAN Room'}
-                    </button>
-                  </div>
-
-                  {/* Join a Room */}
-                  <div className="rounded-xl bg-white/5 border border-white/15 p-4 space-y-3">
-                    <div>
-                      <h2 className="font-display font-bold text-base text-white">Join a Room</h2>
-                      <p className="text-xs text-slate-300">
-                        Enter the 4-character Room Code from your host&apos;s screen.
-                      </p>
-                    </div>
-                    <div className="grid grid-cols-[1fr_108px] gap-2">
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-300 mb-1">Your Name</label>
-                        <input
-                          type="text"
-                          value={lanJoinName}
-                          onChange={(e) => setLanJoinName(e.target.value)}
-                          maxLength={20}
-                          placeholder="Your Name"
-                          className="w-full min-h-[46px] px-3.5 py-2 rounded-xl bg-black/35 border border-white/15 text-base sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-400"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-300 mb-1">Code</label>
-                        <input
-                          type="text"
-                          value={lanJoinCode}
-                          onChange={(e) => setLanJoinCode(e.target.value.toUpperCase())}
-                          maxLength={6}
-                          placeholder="K7M2"
-                          className="w-full min-h-[46px] px-3 py-2 rounded-xl bg-black/35 border border-white/15 text-base sm:text-sm font-mono-num uppercase text-amber-200 placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
-                        />
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={lanBusy}
-                      onClick={() => void joinLanRoom()}
-                      className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 active:scale-[0.98] disabled:opacity-50 text-white font-bold text-sm transition-all"
-                    >
-                      {lanBusy ? 'Joining…' : 'Join Room'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 pt-3 border-t border-white/10">
-              {format !== 'lan' && (
-                <button
-                  type="button"
-                  onClick={startNewGame}
-                  className={`btn-game-cta w-full sm:w-auto min-h-[52px] sm:min-h-[48px] px-7 py-3 rounded-xl font-display font-extrabold text-base ${
-                    ruleset === 'chaos'
-                      ? 'bg-red-500 hover:bg-red-400 text-white shadow-[0_8px_24px_rgba(239,68,68,0.38)]'
-                      : ruleset === 'overdrive'
-                      ? 'bg-violet-500 hover:bg-violet-400 text-white shadow-[0_8px_24px_rgba(167,139,250,0.32)]'
-                      : ruleset === 'rift'
-                      ? 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-[0_8px_24px_rgba(34,211,238,0.32)]'
-                      : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-[0_8px_24px_rgba(245,158,11,0.3)]'
-                  }`}
-                >
-                  {ruleset === 'standard' ? 'Start Match' : `Start ${RULESETS[ruleset].shortName} Match`}
-                </button>
-              )}
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setScreen('reflux')}
-                  className="btn-game-cta min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm inline-flex items-center gap-2 whitespace-nowrap shadow-[0_6px_18px_rgba(244,63,94,0.28)]"
-                >
-                  <Atom className="w-4 h-4 shrink-0" />
-                  <span>Overflow Theorem</span>
-                  <span className="font-mono-num text-xs text-rose-100">
-                    · Rank {refluxSave.level}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setScreen('rush')}
-                  className="btn-game-cta min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-sm inline-flex items-center gap-2 whitespace-nowrap"
-                >
-                  <Clock className="w-4 h-4 shrink-0" />
-                  <span>Series Sprint</span>
-                  {rushBest && rushBest.bestScore > 0 && (
-                    <span className="font-mono-num text-xs text-cyan-100">
-                      · {rushBest.bestScore}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setScreen('daily')}
-                  className="btn-game-cta min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-sm inline-flex items-center gap-2 whitespace-nowrap"
-                >
-                  <Calendar className="w-4 h-4 shrink-0" />
-                  <span>Daily Zero</span>
-                  {dailyBest !== null && (
-                    <span className="font-mono-num text-xs text-emerald-200">
-                      · Best {dailyBest}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowHowTo(true)}
-                  className="btn-game-play min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 font-semibold text-sm whitespace-nowrap"
-                >
-                  How to Play
-                </button>
-                <PWAInstallButton variant="start" />
-                <a
-                  href="/absolute-zero.html"
-                  download="absolute-zero.html"
-                  title="Classic 32-card Duel & Same-Device standalone HTML; install app for all modes"
-                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 font-semibold text-xs sm:text-sm text-slate-200 inline-flex items-center whitespace-nowrap"
-                >
-                  Classic Offline HTML
-                </a>
-              </div>
+      {screen === 'start' && startModal === 'ruleset' && (
+        <div
+          onClick={() => setStartModal(null)}
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xl max-h-[88dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#0d3528] border border-white/20 p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] space-y-3.5 shadow-2xl animate-panel-in"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-bold text-white">Choose Ruleset</h2>
+              <button
+                type="button"
+                onClick={() => setStartModal(null)}
+                aria-label="Close"
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-white/8 hover:bg-white/15 flex items-center justify-center text-slate-300"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-          </section>
-        </main>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {RULESET_LIST.map((mode) => {
+                const selected = ruleset === mode.id;
+                const activeClasses =
+                  mode.id === 'chaos'
+                    ? 'bg-red-500/20 border-red-400 text-white shadow-[0_0_24px_rgba(239,68,68,0.24)]'
+                    : mode.id === 'blitz'
+                    ? 'bg-amber-500/20 border-amber-400 text-white shadow-[0_0_20px_rgba(245,158,11,0.2)]'
+                    : mode.id === 'overdrive'
+                    ? 'bg-violet-500/20 border-violet-400 text-white shadow-[0_0_20px_rgba(167,139,250,0.2)]'
+                    : 'bg-amber-500/15 border-amber-400 text-white';
+
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => {
+                      setRuleset(mode.id);
+                      setStartModal(null);
+                    }}
+                    className={`btn-game-choice min-h-[68px] text-left p-3.5 rounded-xl border ${
+                      selected
+                        ? activeClasses
+                        : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                    }`}
+                  >
+                    <span className="flex items-center justify-between gap-2 mb-1">
+                      <span className="flex items-center gap-1.5 font-display font-bold text-sm sm:text-base min-w-0">
+                        {mode.id === 'chaos' && <Flame className="w-4 h-4 text-red-400 shrink-0" />}
+                        {mode.id === 'blitz' && <Timer className="w-4 h-4 text-amber-300 shrink-0" />}
+                        {mode.id === 'overdrive' && <Zap className="w-4 h-4 text-violet-300 shrink-0" />}
+                        <span className="truncate">{mode.name}</span>
+                      </span>
+                      <span className="text-[11px] font-mono-num font-bold text-amber-200/90 inline-flex items-center gap-1 shrink-0">
+                        <Timer className="w-3 h-3" />
+                        <span>
+                          {mode.turnTimerSec}s{mode.playsPerTurn > 1 ? '/play' : ''}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="block text-xs text-slate-300 leading-snug">
+                      {mode.description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ==================== DAILY ZERO PUZZLE ==================== */}
@@ -2988,16 +3202,16 @@ export default function App() {
 
       {/* ==================== DUEL MODE TABLE ==================== */}
       {screen === 'game' && game && game.format === 'duel' && topPlayer && bottomPlayer && activePlayer && duelTargetPlayer && (
-        <main className="relative z-10 flex-1 w-full max-w-[1180px] mx-auto px-2.5 sm:px-6 py-2 sm:py-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2 sm:gap-3">
+        <main className="relative z-10 flex-1 min-h-0 overflow-y-auto sm:overflow-visible w-full max-w-[1180px] mx-auto px-2 sm:px-6 py-1.5 sm:py-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col justify-between sm:justify-start gap-1.5 sm:gap-3">
           {renderChaosBanner(game)}
           {game.series.enabled && (
-            <div className="rounded-xl arena-panel border border-white/15 px-3.5 py-2 flex items-center justify-between gap-2.5 flex-wrap text-xs sm:text-sm">
+            <div className="rounded-xl arena-panel border border-white/15 px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2 flex-wrap text-xs sm:text-sm shrink-0">
               <div className="font-display font-bold text-amber-300">
                 {game.series.gameNumber > 3
-                  ? `Bo3 · Deciding Game #${game.series.gameNumber}`
-                  : `Bo3 · Game ${game.series.gameNumber} of 3`}
+                  ? `Bo3 · Deciding #${game.series.gameNumber}`
+                  : `Bo3 · G${game.series.gameNumber}/3`}
               </div>
-              <div className="flex items-center gap-3 font-mono-num font-bold text-white">
+              <div className="flex items-center gap-2.5 font-mono-num font-bold text-white">
                 <span>
                   {game.players[0].name}: <span className="text-amber-300">{game.series.scores[0]}</span>
                 </span>
@@ -3013,11 +3227,11 @@ export default function App() {
           )}
 
           {game.lastChanceActive && !game.gameOver && (
-            <div className="rounded-xl bg-amber-500/20 border border-amber-400/70 px-3.5 py-2 text-xs sm:text-sm font-bold text-amber-100 flex items-center justify-between gap-2 flex-wrap">
+            <div className="rounded-xl bg-amber-500/20 border border-amber-400/70 px-3 py-1.5 sm:py-2 text-[11px] sm:text-sm font-bold text-amber-100 flex items-center justify-between gap-2 flex-wrap shrink-0">
               <span>
                 Last chance! {activePlayer.name} gets 1 final turn to hit 0 for a draw.
               </span>
-              <span className="text-xs font-semibold text-amber-300">∅ block ignored</span>
+              <span className="text-[11px] font-semibold text-amber-300">∅ block ignored</span>
             </div>
           )}
 
@@ -3026,7 +3240,7 @@ export default function App() {
             onClick={() => {
               if (canInteract) setDuelTargetSide('opp');
             }}
-            className={`relative rounded-2xl border p-2.5 sm:p-3.5 flex flex-col gap-2 transition-all duration-200 ${
+            className={`relative rounded-2xl border p-2 sm:p-3.5 flex flex-col gap-1.5 sm:gap-2 transition-all duration-200 shrink-0 ${
               canInteract ? 'cursor-pointer' : ''
             } ${
               activeFx && isPlayerAffectedByEvent(activeFx, topIdx, topPlayer.finished)
@@ -3046,27 +3260,27 @@ export default function App() {
           >
             <TargetImpactBadge event={activeFx} playerIdx={topIdx} finished={topPlayer.finished} durationMs={fxDurationMs} />
             <div
-              className={`flex flex-col gap-2.5 transition-opacity duration-150 ${
+              className={`flex flex-col gap-1.5 sm:gap-2.5 transition-opacity duration-150 ${
                 activeFx && isPlayerAffectedByEvent(activeFx, topIdx, topPlayer.finished)
                   ? 'opacity-0 pointer-events-none select-none'
                   : 'opacity-100'
               }`}
             >
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                   {topPlayer.isCPU && (
                     <CharacterAvatar
                       characterId={getDuelCpuCharacter(game.cpuDiff, game.cpuCharId).id}
-                      size="lg"
+                      size="md"
                       mood={game.turnIdx === topIdx ? 'acting' : 'idle'}
                     />
                   )}
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-display font-bold text-base sm:text-lg text-white truncate">
+                    <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                      <span className="font-display font-bold text-sm sm:text-lg text-white truncate">
                         {topPlayer.name}
                       </span>
-                      <span className="text-xs font-semibold text-amber-300">
+                      <span className="text-[11px] sm:text-xs font-semibold text-amber-300">
                         {game.isResolvingTurn && game.turnIdx === topIdx
                           ? 'Resolving…'
                           : game.turnIdx === topIdx
@@ -3074,23 +3288,23 @@ export default function App() {
                           : `${topPlayer.hand.length} cards`}
                       </span>
                       {canInteract && game.selectedCardUid !== null && duelTargetSide === 'opp' && (
-                        <span className="text-xs font-bold text-rose-300">· Targeted</span>
+                        <span className="text-[11px] font-bold text-rose-300">· Targeted</span>
                       )}
                     </div>
-                    <div className={`text-xs mt-0.5 truncate ${getStatusTextClass(topPlayer)}`}>
+                    <div className={`text-[11px] sm:text-xs mt-0.5 truncate ${getStatusTextClass(topPlayer)}`}>
                       {topPlayer.isCPU
                         ? `${getDuelCpuCharacter(game.cpuDiff, game.cpuCharId).title} · ${formatStatusTags(topPlayer)}`
                         : formatStatusTags(topPlayer)}
                     </div>
                   </div>
                 </div>
-                <div className="flex items-baseline gap-2 bg-black/40 border border-white/15 rounded-xl px-3 sm:px-4 py-1.5 sm:py-2 shrink-0">
+                <div className="flex items-baseline gap-1.5 sm:gap-2 bg-black/40 border border-white/15 rounded-xl px-2.5 sm:px-4 py-1 sm:py-2 shrink-0">
                   <span className="hidden sm:inline text-xs font-semibold text-slate-300">Target</span>
-                  <span className="font-display font-extrabold text-2xl sm:text-3xl text-white font-mono-num">
+                  <span className="font-display font-extrabold text-xl sm:text-3xl text-white font-mono-num">
                     {formatValue(topPlayer.value)}
                   </span>
                   {formatApprox(topPlayer.value) && (
-                    <span className="font-mono-num text-[11px] text-slate-300">{formatApprox(topPlayer.value)}</span>
+                    <span className="font-mono-num text-[10px] sm:text-[11px] text-slate-300">{formatApprox(topPlayer.value)}</span>
                   )}
                 </div>
               </div>
@@ -3110,32 +3324,32 @@ export default function App() {
           </section>
 
           {/* Compact Center Piles & Move Log */}
-          <section className="rounded-2xl bg-black/30 border border-white/12 p-2 sm:p-3 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-4 items-center">
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[10px] sm:text-xs font-semibold text-slate-300">Deck</span>
-              <div className="w-[48px] h-[66px] sm:w-[68px] sm:h-[92px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
-                <span className="font-mono-num text-base sm:text-2xl font-extrabold text-amber-400 leading-none">
+          <section className="rounded-2xl bg-black/30 border border-white/12 p-1.5 sm:p-3 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-4 items-center shrink-0">
+            <div className="flex flex-col items-center gap-0.5 sm:gap-1">
+              <span className="text-[9px] sm:text-xs font-semibold text-slate-300">Deck</span>
+              <div className="w-[42px] h-[56px] sm:w-[68px] sm:h-[92px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
+                <span className="font-mono-num text-sm sm:text-2xl font-extrabold text-amber-400 leading-none">
                   {game.drawPile.length}
                 </span>
-                <span className="text-[9px] sm:text-[11px] text-slate-300 mt-0.5">cards</span>
+                <span className="text-[8px] sm:text-[11px] text-slate-300 mt-0.5">cards</span>
               </div>
             </div>
 
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[10px] sm:text-xs font-semibold text-slate-300">Discard</span>
-              <div className="w-[48px] h-[66px] sm:w-[68px] sm:h-[92px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
+            <div className="flex flex-col items-center gap-0.5 sm:gap-1">
+              <span className="text-[9px] sm:text-xs font-semibold text-slate-300">Discard</span>
+              <div className="w-[42px] h-[56px] sm:w-[68px] sm:h-[92px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
                 {game.discardPile.length === 0 ? (
-                  <span className="text-[10px] sm:text-xs text-slate-400">Empty</span>
+                  <span className="text-[9px] sm:text-xs text-slate-400">Empty</span>
                 ) : (
                   renderCard(game.discardPile[game.discardPile.length - 1], false, false, true)
                 )}
               </div>
             </div>
 
-            <div className="min-w-0 flex flex-col gap-1.5">
-              <div className="text-xs sm:text-sm text-slate-100 leading-snug line-clamp-3">{game.lastLog}</div>
+            <div className="min-w-0 flex flex-col gap-1">
+              <div className="text-[11px] sm:text-sm text-slate-100 leading-snug line-clamp-2 sm:line-clamp-3">{game.lastLog}</div>
               {game.toast && (
-                <div className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-red-500/20 border border-red-400/55 text-red-100">
+                <div className="px-2.5 py-1 rounded-lg text-[11px] sm:text-sm font-semibold bg-red-500/20 border border-red-400/55 text-red-100">
                   {game.toast}
                 </div>
               )}
@@ -3144,7 +3358,7 @@ export default function App() {
 
           {/* Active Player HUD + Thumb Command Dock */}
           <section
-            className={`relative mt-auto rounded-2xl border p-2.5 sm:p-3.5 flex flex-col gap-2 sm:gap-2.5 transition-all duration-200 ${
+            className={`relative rounded-2xl border p-2 sm:p-3.5 flex flex-col gap-1.5 sm:gap-2.5 transition-all duration-200 shrink-0 ${
               activeFx && isPlayerAffectedByEvent(activeFx, bottomIdx, bottomPlayer.finished)
                 ? activeFx.hitZero
                   ? 'z-[35] bg-[#030b08]/95 border-emerald-300 ring-4 ring-emerald-400/40 scale-[1.01]'
@@ -3160,7 +3374,7 @@ export default function App() {
           >
             <TargetImpactBadge event={activeFx} playerIdx={bottomIdx} finished={bottomPlayer.finished} durationMs={fxDurationMs} />
             <div
-              className={`flex flex-col gap-2.5 sm:gap-3 transition-opacity duration-150 ${
+              className={`flex flex-col gap-1.5 sm:gap-3 transition-opacity duration-150 ${
                 activeFx && isPlayerAffectedByEvent(activeFx, bottomIdx, bottomPlayer.finished)
                   ? 'opacity-0 pointer-events-none select-none'
                   : 'opacity-100'
@@ -3170,14 +3384,14 @@ export default function App() {
                 onClick={() => {
                   if (canInteract) setDuelTargetSide('self');
                 }}
-                className="flex items-center justify-between gap-3 cursor-pointer"
+                className="flex items-center justify-between gap-2.5 sm:gap-3 cursor-pointer"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-display font-bold text-base sm:text-lg text-white truncate">
+                  <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    <span className="font-display font-bold text-sm sm:text-lg text-white truncate">
                       {bottomPlayer.name}
                     </span>
-                    <span className="text-xs font-bold text-amber-300">
+                    <span className="text-[11px] sm:text-xs font-bold text-amber-300">
                       {game.isResolvingTurn
                         ? 'Resolving…'
                         : game.turnIdx === bottomIdx
@@ -3188,31 +3402,31 @@ export default function App() {
                     </span>
                     {turnSecLeft !== null && game.turnIdx === bottomIdx && (
                       <span
-                        className={`font-mono-num text-xs font-extrabold inline-flex items-center gap-1 ${
+                        className={`font-mono-num text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1 ${
                           turnSecLeft <= 5 ? 'text-rose-300 animate-pulse' : 'text-amber-200'
                         }`}
                       >
-                        <Timer className="w-3.5 h-3.5" />
+                        <Timer className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                         <span>{turnSecLeft}s</span>
                       </span>
                     )}
                   </div>
-                  <div className={`text-xs mt-0.5 truncate ${getStatusTextClass(bottomPlayer)}`}>
+                  <div className={`text-[11px] sm:text-xs mt-0.5 truncate ${getStatusTextClass(bottomPlayer)}`}>
                     {formatStatusTags(bottomPlayer)}
                   </div>
                 </div>
-                <div className="flex items-baseline gap-2 bg-black/40 border border-white/15 rounded-xl px-3 sm:px-4 py-1.5 sm:py-2 shrink-0">
+                <div className="flex items-baseline gap-1.5 sm:gap-2 bg-black/40 border border-white/15 rounded-xl px-2.5 sm:px-4 py-1 sm:py-2 shrink-0">
                   <span className="hidden sm:inline text-xs font-semibold text-slate-300">Your Target</span>
-                  <span className="font-display font-extrabold text-2xl sm:text-3xl text-white font-mono-num">
+                  <span className="font-display font-extrabold text-xl sm:text-3xl text-white font-mono-num">
                     {formatValue(bottomPlayer.value)}
                   </span>
                   {formatApprox(bottomPlayer.value) && (
-                    <span className="font-mono-num text-[11px] text-slate-300">{formatApprox(bottomPlayer.value)}</span>
+                    <span className="font-mono-num text-[10px] sm:text-[11px] text-slate-300">{formatApprox(bottomPlayer.value)}</span>
                   )}
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300/90 px-0.5">
+              <div className={`items-center justify-between gap-2 text-[11px] text-slate-300/90 px-0.5 ${canInteract && game.selectedCardUid !== null ? 'hidden sm:flex' : 'flex'}`}>
                 <span>
                   {canInteract
                     ? game.selectedCardUid !== null
@@ -3220,29 +3434,35 @@ export default function App() {
                       : 'Tap any card to play or discard'
                     : 'Waiting for opponent move…'}
                 </span>
-                {bottomPlayer.hand.length > 3 && (
-                  <span className="sm:hidden text-amber-300/90 font-semibold shrink-0">Swipe cards →</span>
-                )}
               </div>
 
-              {/* Swipeable Hand Rail on Mobile / Wrap on Tablet & Desktop */}
-              <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible snap-x snap-mandatory touch-pan-x gap-2 sm:gap-2.5 pt-2.5 pb-1 px-1 -mx-1 no-scrollbar">
+              {/* All Hand Cards Visible at Once on Mobile / Wrap on Tablet & Desktop */}
+              <div className={`${getHandGridClass(bottomPlayer.hand.length)} pt-1.5 sm:pt-2.5 pb-0.5`}>
                 {game.awaitingHandoff
                   ? bottomPlayer.hand.map((c) => (
                       <div
                         key={c.uid}
                         aria-hidden="true"
-                        className="shrink-0 w-[88px] sm:w-[108px] md:w-[116px] lg:w-[128px] h-[120px] sm:h-[144px] md:h-[154px] lg:h-[170px] rounded-xl border border-white/20 bg-slate-900 flex items-center justify-center font-display text-2xl text-amber-400/60"
+                        className="w-full min-w-0 sm:w-[98px] md:w-[104px] lg:w-[120px] h-[82px] sm:h-[136px] md:h-[144px] lg:h-[160px] rounded-xl border border-white/20 bg-slate-900 flex items-center justify-center font-display text-2xl text-amber-400/60"
                       >
                         ∑
                       </div>
                     ))
-                  : bottomPlayer.hand.map((c) => renderCard(c, canInteract, c.uid === game.selectedCardUid))}
+                  : bottomPlayer.hand.map((c) =>
+                      renderCard(
+                        c,
+                        canInteract,
+                        c.uid === game.selectedCardUid,
+                        false,
+                        true,
+                        bottomPlayer.hand.length >= 4 && bottomPlayer.hand.length !== 6
+                      )
+                    )}
               </div>
 
               {/* Thumb Action & Target Command Bar */}
               {canInteract && game.selectedCardUid !== null && (
-                <div className="rounded-xl bg-black/40 border border-white/15 p-3 space-y-2.5 animate-panel-in">
+                <div className="rounded-xl bg-black/40 border border-white/15 p-2 sm:p-3 space-y-1.5 sm:space-y-2.5 animate-panel-in">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold text-amber-300">
                       1. Choose Target · 2. Play Card
@@ -3252,18 +3472,18 @@ export default function App() {
                       onClick={() =>
                         setGame((prev) => (prev ? { ...prev, selectedCardUid: null, toast: null } : prev))
                       }
-                      className="min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1"
+                      className="min-h-[36px] sm:min-h-[44px] px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1"
                     >
                       <X className="w-3.5 h-3.5" />
                       <span>Clear</span>
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={() => setDuelTargetSide('self')}
-                      className={`btn-game-choice min-h-[46px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                      className={`btn-game-choice min-h-[40px] sm:min-h-[46px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                         duelTargetSide === 'self'
                           ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
                           : 'bg-white/8 text-slate-200 border-white/15 hover:bg-white/15'
@@ -3275,7 +3495,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setDuelTargetSide('opp')}
-                      className={`btn-game-choice min-h-[46px] px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                      className={`btn-game-choice min-h-[40px] sm:min-h-[46px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold border inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                         duelTargetSide === 'opp'
                           ? 'bg-rose-500 text-white border-rose-400 shadow-sm'
                           : 'bg-white/8 text-slate-200 border-white/15 hover:bg-white/15'
@@ -3297,20 +3517,20 @@ export default function App() {
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-2.5 flex-wrap pt-2 border-t border-white/10">
+              <div className="flex items-center justify-between gap-2 flex-wrap pt-1.5 sm:pt-2 border-t border-white/10">
                 <button
                   type="button"
                   disabled={!canInteract || game.selectedCardUid === null}
                   onClick={() => {
                     if (game.selectedCardUid !== null) executeDiscardPass(game.selectedCardUid);
                   }}
-                  className="btn-game-play min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 border border-white/15 disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="btn-game-play min-h-[40px] sm:min-h-[44px] px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 border border-white/15 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   Discard Selected &amp; Pass
                 </button>
 
                 {game.duelMode === 'pvp' && (
-                  <label className="min-h-[44px] inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer px-1">
+                  <label className="min-h-[40px] sm:min-h-[44px] inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer px-1">
                     <input
                       type="checkbox"
                       checked={skipHandoff}
@@ -3328,17 +3548,17 @@ export default function App() {
 
       {/* ==================== MULTIPLAYER MODE (3–6 PLAYERS, OWN TARGETS) ==================== */}
       {screen === 'game' && game && game.format === 'multi' && bottomPlayer && activePlayer && multiTargetPlayer && (
-        <main className="relative z-10 flex-1 w-full max-w-[1180px] mx-auto px-2.5 sm:px-6 py-2 sm:py-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2 sm:gap-3">
+        <main className="relative z-10 flex-1 min-h-0 overflow-y-auto sm:overflow-visible w-full max-w-[1180px] mx-auto px-2 sm:px-6 py-1.5 sm:py-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col justify-between sm:justify-start gap-1.5 sm:gap-3">
           {renderChaosBanner(game)}
-          {/* Compact Player Targets Arena (2 cols on mobile, 3 cols on tablet & desktop) */}
-          <section className="flex flex-col gap-1.5">
-            <span className="text-xs font-semibold text-slate-300">
-              Players&apos; Target Numbers{' '}
+          {/* Compact Player Targets Arena (2 cols for <=4P, 3 cols for 5-6P on mobile; 3 cols on tablet & desktop) */}
+          <section className="flex flex-col gap-1 sm:gap-1.5 shrink-0">
+            <span className="text-[11px] sm:text-xs font-semibold text-slate-300">
+              Players&apos; Targets{' '}
               {canInteract && game.selectedCardUid !== null
-                ? '— Tap any active player to target'
+                ? '— Tap seat to target'
                 : '— Reach 0 to stay safe'}
             </span>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3">
+            <div className={`grid ${game.players.length >= 5 ? 'grid-cols-3' : 'grid-cols-2'} md:grid-cols-3 gap-1.5 sm:gap-3`}>
               {game.players.map((p) => {
                 const isTurn = p.idx === game.turnIdx && !p.finished;
                 const isSelectedTarget = game.selectedTargetIdx === p.idx && !p.finished;
@@ -3353,7 +3573,7 @@ export default function App() {
                       if (!canInteract || p.finished) return;
                       setGame((prev) => (prev ? { ...prev, selectedTargetIdx: p.idx, toast: null } : prev));
                     }}
-                    className={`relative min-h-[72px] sm:min-h-[82px] text-left rounded-2xl p-2 sm:p-3.5 border transition-all duration-200 active:scale-[0.98] ${
+                    className={`relative min-h-[54px] sm:min-h-[82px] text-left rounded-xl sm:rounded-2xl p-1.5 sm:p-3.5 border transition-all duration-200 active:scale-[0.98] ${
                       isImpacted
                         ? activeFx?.hitZero
                           ? 'z-[35] bg-[#030b08]/95 border-emerald-300 ring-4 ring-emerald-400/40 scale-[1.01]'
@@ -3373,12 +3593,12 @@ export default function App() {
                   >
                     <TargetImpactBadge event={activeFx} playerIdx={p.idx} finished={p.finished} durationMs={fxDurationMs} />
                     <div
-                      className={`flex flex-col gap-1.5 transition-opacity duration-150 ${
+                      className={`flex flex-col gap-0.5 sm:gap-1.5 transition-opacity duration-150 ${
                         isImpacted ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="flex items-center gap-1 sm:gap-2 min-w-0">
                           {p.isCPU && (
                             <CharacterAvatar
                               characterId={getMultiCpuCharacter(p.idx, p.name).id}
@@ -3386,42 +3606,42 @@ export default function App() {
                               mood={isTurn ? 'acting' : 'idle'}
                             />
                           )}
-                          <span className="font-display font-bold text-xs sm:text-sm text-white truncate">
+                          <span className="font-display font-bold text-[11px] sm:text-sm text-white truncate">
                             {p.name}
                           </span>
                         </div>
                         <span
-                          className={`text-[10px] sm:text-xs font-semibold shrink-0 ${
+                          className={`text-[9.5px] sm:text-xs font-semibold shrink-0 ${
                             p.finished ? 'text-emerald-300' : 'text-amber-300'
                           }`}
                         >
                           {p.finished
-                            ? `Safe #${p.finishOrder}`
+                            ? `#${p.finishOrder}`
                             : isTurn
                             ? game.isResolvingTurn
-                              ? 'Resolving…'
+                              ? '…'
                               : p.isCPU
-                              ? 'Thinking…'
+                              ? 'Thinking'
                               : game.playsRemaining > 1
-                              ? `2× (${game.playsRemaining})`
-                              : 'Active'
+                              ? `2×(${game.playsRemaining})`
+                              : 'Turn'
                             : `${p.hand.length}c`}
                         </span>
                       </div>
 
-                      <div className="flex items-baseline justify-between gap-1.5 bg-black/35 border border-white/10 rounded-xl px-2.5 sm:px-3.5 py-1.5 sm:py-2">
-                        <span className="font-display font-extrabold text-xl sm:text-3xl text-white font-mono-num">
+                      <div className="flex items-baseline justify-between gap-1 bg-black/35 border border-white/10 rounded-lg sm:rounded-xl px-2 sm:px-3.5 py-0.5 sm:py-2">
+                        <span className="font-display font-extrabold text-base sm:text-3xl text-white font-mono-num">
                           {formatValue(p.value)}
                         </span>
-                        {approx && <span className="font-mono-num text-[10px] sm:text-[11px] text-slate-300">{approx}</span>}
+                        {approx && <span className="font-mono-num text-[9px] sm:text-[11px] text-slate-300">{approx}</span>}
                       </div>
 
-                      <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] text-slate-300">
+                      <div className="flex items-center justify-between gap-1 text-[9.5px] sm:text-[11px] text-slate-300">
                         <span className={`truncate ${!p.finished ? getStatusTextClass(p) : ''}`}>
                           {p.finished ? 'Zeroed' : formatStatusTags(p)}
                         </span>
                         {!p.finished && canInteract && game.selectedCardUid !== null && isSelectedTarget && (
-                          <span className="font-bold text-emerald-300 shrink-0">Targeted</span>
+                          <span className="font-bold text-emerald-300 shrink-0">Target</span>
                         )}
                       </div>
                     </div>
@@ -3432,32 +3652,32 @@ export default function App() {
           </section>
 
           {/* Compact Center Piles & Move Log */}
-          <section className="rounded-2xl bg-black/30 border border-white/12 p-2 sm:p-3 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-4 items-center">
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[10px] sm:text-xs font-semibold text-slate-300">Deck</span>
-              <div className="w-[48px] h-[66px] sm:w-[68px] sm:h-[92px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
-                <span className="font-mono-num text-base sm:text-2xl font-extrabold text-amber-400 leading-none">
+          <section className="rounded-2xl bg-black/30 border border-white/12 p-1.5 sm:p-3 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-4 items-center shrink-0">
+            <div className="flex flex-col items-center gap-0.5 sm:gap-1">
+              <span className="text-[9px] sm:text-xs font-semibold text-slate-300">Deck</span>
+              <div className="w-[42px] h-[56px] sm:w-[68px] sm:h-[92px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
+                <span className="font-mono-num text-sm sm:text-2xl font-extrabold text-amber-400 leading-none">
                   {game.drawPile.length}
                 </span>
-                <span className="text-[9px] sm:text-[11px] text-slate-300 mt-0.5">cards</span>
+                <span className="text-[8px] sm:text-[11px] text-slate-300 mt-0.5">cards</span>
               </div>
             </div>
 
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[10px] sm:text-xs font-semibold text-slate-300">Discard</span>
-              <div className="w-[48px] h-[66px] sm:w-[68px] sm:h-[92px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
+            <div className="flex flex-col items-center gap-0.5 sm:gap-1">
+              <span className="text-[9px] sm:text-xs font-semibold text-slate-300">Discard</span>
+              <div className="w-[42px] h-[56px] sm:w-[68px] sm:h-[92px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
                 {game.discardPile.length === 0 ? (
-                  <span className="text-[10px] sm:text-xs text-slate-400">Empty</span>
+                  <span className="text-[9px] sm:text-xs text-slate-400">Empty</span>
                 ) : (
                   renderCard(game.discardPile[game.discardPile.length - 1], false, false, true)
                 )}
               </div>
             </div>
 
-            <div className="min-w-0 flex flex-col gap-1.5">
-              <div className="text-xs sm:text-sm text-slate-100 leading-snug line-clamp-3">{game.lastLog}</div>
+            <div className="min-w-0 flex flex-col gap-1">
+              <div className="text-[11px] sm:text-sm text-slate-100 leading-snug line-clamp-2 sm:line-clamp-3">{game.lastLog}</div>
               {game.toast && (
-                <div className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-red-500/20 border border-red-400/55 text-red-100">
+                <div className="px-2.5 py-1 rounded-lg text-[11px] sm:text-sm font-semibold bg-red-500/20 border border-red-400/55 text-red-100">
                   {game.toast}
                 </div>
               )}
@@ -3466,16 +3686,16 @@ export default function App() {
 
           {/* Active Player's Hand + Thumb Target & Action Dock */}
           <section
-            className={`mt-auto rounded-2xl border p-2.5 sm:p-3.5 flex flex-col gap-2 sm:gap-2.5 ${
+            className={`rounded-2xl border p-2 sm:p-3.5 flex flex-col gap-1.5 sm:gap-2.5 shrink-0 ${
               game.turnIdx === bottomIdx ? 'arena-panel border-amber-400/75 ring-1 ring-amber-400/30' : 'arena-panel border-white/15'
             }`}
           >
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0 flex items-center gap-2 flex-wrap">
-                <span className="font-display font-bold text-base sm:text-lg text-white truncate">
+            <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+              <div className="min-w-0 flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <span className="font-display font-bold text-sm sm:text-lg text-white truncate">
                   {bottomPlayer.name}&apos;s Hand
                 </span>
-                <span className="text-xs font-bold text-amber-300">
+                <span className="text-[11px] sm:text-xs font-bold text-amber-300">
                   {game.isResolvingTurn
                     ? 'Resolving…'
                     : game.turnIdx === bottomIdx
@@ -3486,11 +3706,11 @@ export default function App() {
                 </span>
                 {turnSecLeft !== null && game.turnIdx === bottomIdx && (
                   <span
-                    className={`font-mono-num text-xs font-extrabold inline-flex items-center gap-1 ${
+                    className={`font-mono-num text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1 ${
                       turnSecLeft <= 5 ? 'text-rose-300 animate-pulse' : 'text-amber-200'
                     }`}
                   >
-                    <Timer className="w-3.5 h-3.5" />
+                    <Timer className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                     <span>{turnSecLeft}s</span>
                   </span>
                 )}
@@ -3500,7 +3720,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300/90 px-0.5">
+            <div className={`items-center justify-between gap-2 text-[11px] text-slate-300/90 px-0.5 ${canInteract && game.selectedCardUid !== null ? 'hidden sm:flex' : 'flex'}`}>
               <span>
                 {canInteract
                   ? game.selectedCardUid !== null
@@ -3508,27 +3728,33 @@ export default function App() {
                     : 'Tap any card to play or discard'
                   : `Waiting for ${activePlayer.name}…`}
               </span>
-              {bottomPlayer.hand.length > 3 && (
-                <span className="sm:hidden text-amber-300/90 font-semibold shrink-0">Swipe cards →</span>
-              )}
             </div>
 
-            <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible snap-x snap-mandatory touch-pan-x gap-2 sm:gap-2.5 pt-2.5 pb-1 px-1 -mx-1 no-scrollbar">
+            <div className={`${getHandGridClass(bottomPlayer.hand.length)} pt-1.5 sm:pt-2.5 pb-0.5`}>
               {game.awaitingHandoff || (hasMultipleHumans && !skipHandoff && activePlayer.isCPU)
                 ? bottomPlayer.hand.map((c) => (
                     <div
                       key={c.uid}
                       aria-hidden="true"
-                      className="shrink-0 w-[88px] sm:w-[108px] md:w-[116px] lg:w-[128px] h-[120px] sm:h-[144px] md:h-[154px] lg:h-[170px] rounded-xl border border-white/20 bg-slate-900 flex items-center justify-center font-display text-2xl text-amber-400/60"
+                      className="w-full min-w-0 sm:w-[98px] md:w-[104px] lg:w-[120px] h-[82px] sm:h-[136px] md:h-[144px] lg:h-[160px] rounded-xl border border-white/20 bg-slate-900 flex items-center justify-center font-display text-2xl text-amber-400/60"
                     >
                       ∑
                     </div>
                   ))
-                : bottomPlayer.hand.map((c) => renderCard(c, canInteract, c.uid === game.selectedCardUid))}
+                : bottomPlayer.hand.map((c) =>
+                    renderCard(
+                      c,
+                      canInteract,
+                      c.uid === game.selectedCardUid,
+                      false,
+                      true,
+                      bottomPlayer.hand.length >= 4 && bottomPlayer.hand.length !== 6
+                    )
+                  )}
             </div>
 
             {canInteract && game.selectedCardUid !== null && (
-              <div className="rounded-xl bg-black/40 border border-white/15 p-3 space-y-2.5 animate-panel-in">
+              <div className="rounded-xl bg-black/40 border border-white/15 p-2 sm:p-3 space-y-1.5 sm:space-y-2.5 animate-panel-in">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold text-amber-300">
                     1. Choose Target · 2. Play Card
@@ -3538,14 +3764,14 @@ export default function App() {
                     onClick={() =>
                       setGame((prev) => (prev ? { ...prev, selectedCardUid: null, toast: null } : prev))
                     }
-                    className="min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1"
+                    className="min-h-[36px] sm:min-h-[44px] px-2.5 sm:px-3 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1"
                   >
                     <X className="w-3.5 h-3.5" />
                     <span>Clear</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x pb-1 no-scrollbar">
+                <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x pb-0.5 no-scrollbar">
                   <span className="text-[11px] font-semibold text-slate-400 shrink-0 pr-1">Target:</span>
                   {game.players
                     .filter((p) => !p.finished)
@@ -3561,7 +3787,7 @@ export default function App() {
                               prev ? { ...prev, selectedTargetIdx: p.idx, toast: null } : prev
                             )
                           }
-                          className={`btn-game-choice min-h-[44px] px-3.5 py-1.5 rounded-xl text-xs font-bold border shrink-0 whitespace-nowrap ${
+                          className={`btn-game-choice min-h-[38px] sm:min-h-[44px] px-3 py-1 rounded-xl text-xs font-bold border shrink-0 whitespace-nowrap ${
                             isSel
                               ? isSelf
                                 ? 'bg-amber-500 text-slate-950 border-amber-400'
@@ -3673,7 +3899,7 @@ export default function App() {
                   <strong>Daily Zero</strong> puzzle!
                 </li>
                 <li>
-                  <strong>Game Modes (Linear Standard, Delta Blitz, Chain Rule 2×, Complex Plane, Chaos Theorem, Series Sprint, Overflow Theorem):</strong>
+                  <strong>Game Modes (Linear Standard, Delta Blitz, Chain Rule 2×, Chaos Theorem, Series Sprint, Overflow Theorem):</strong>
                   <ul className="list-disc pl-5 mt-1 space-y-1">
                     <li>
                       <strong>Linear Standard:</strong> 30s turn clock, targets 16–24, classic 32-card formula deck!
@@ -3683,9 +3909,6 @@ export default function App() {
                     </li>
                     <li>
                       <strong>Chain Rule (2×):</strong> 25s per play, play <strong>2 cards every turn</strong>, targets 40–64, 6-card hand, draw 2, plus <strong>×3</strong>, <strong>⊙</strong> &amp; <strong>⏩</strong> cards!
-                    </li>
-                    <li>
-                      <strong>Complex Plane (ℂ):</strong> 35s turn clock, start on the complex plane <code>(a + bi)</code> with doubled <strong>i, |x|, x², √, ∇</strong> cards!
                     </li>
                     <li>
                       <strong>Series Sprint (Solo):</strong> Clear escalating targets within 60 seconds (+12s per clear) using Reroll or Skip!
@@ -3703,7 +3926,7 @@ export default function App() {
                   <strong>☞</strong> Pickpocket, <strong>☣</strong> Plague, <strong>×3</strong> Overload,{' '}
                   <strong>↯</strong> Storm Caller, <strong>☠</strong> Blood Pact, <strong>⊙</strong> Event Horizon,{' '}
                   <strong>⏩</strong> Double Turn, <strong>❖</strong> Card Morph, <strong>☢</strong> Nuclear), and a
-                  random <strong>Chaos World Event</strong> every 2 turns (including <strong>◈ Chaos Draw</strong> — draws a random card from the draw pile and applies it to every player)!
+                  random <strong>Chaos World Event</strong> every 4 turns (including <strong>◈ Chaos Draw</strong> — draws a random card from the draw pile and applies it to every player)!
                 </li>
               </ul>
             </div>
@@ -3911,7 +4134,7 @@ export default function App() {
                     : screen === 'daily' || screen === 'rush' || screen === 'reflux'
                     ? 'game'
                     : screen,
-                format: screen === 'lan' ? 'multi' : game?.format ?? (format === 'lan' ? 'multi' : format),
+                format: screen === 'lan' ? 'multi' : game?.format ?? (format === 'lan' || format === 'solo' ? 'duel' : format),
                 playerCount:
                   screen === 'lan' && lanRoom
                     ? lanRoom.seats.length
@@ -3919,6 +4142,8 @@ export default function App() {
                     ? game.players.length
                     : format === 'duel'
                     ? 2
+                    : format === 'solo'
+                    ? 1
                     : playerCount,
               }}
               lanRoom={
@@ -3937,22 +4162,25 @@ export default function App() {
         </ModalErrorBoundary>
       )}
       {screen === 'game' && (
-        <CardActivationOverlay
-          event={activeFx}
-          durationMs={fxDurationMs}
-          onDismiss={dismissActiveFx}
-          placement={
-            game?.format === 'duel'
-              ? activeFx?.targetIdx === bottomIdx
-                ? 'top'
+        <>
+          <CardActivationOverlay
+            event={activeFx}
+            durationMs={fxDurationMs}
+            onDismiss={dismissActiveFx}
+            placement={
+              game?.format === 'duel'
+                ? activeFx?.targetIdx === bottomIdx
+                  ? 'top'
+                  : 'bottom'
+                : activeFx?.targetIdx !== undefined && game
+                ? activeFx.targetIdx >= Math.ceil(game.players.length / 2)
+                  ? 'top'
+                  : 'bottom'
                 : 'bottom'
-              : activeFx?.targetIdx !== undefined && game
-              ? activeFx.targetIdx >= Math.ceil(game.players.length / 2)
-                ? 'top'
-                : 'bottom'
-              : 'bottom'
-          }
-        />
+            }
+          />
+          <ChaosEventWindow event={chaosNotice} onDismiss={dismissChaosNotice} />
+        </>
       )}
     </div>
   );

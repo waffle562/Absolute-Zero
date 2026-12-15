@@ -69,7 +69,7 @@ GAME MODES, CPU DIFFICULTY, REPLAY & DAILY ZERO:
     - ⏩ (Double Turn): Self only — lets the player play 2 cards on their next turn.
     - ❖ (Card Morph): Replaces all cards in the target's hand with newly drawn cards.
     - ☢ (Nuclear): Reduces every active player's hand to 1 card (if anyone hits 0 cards later they draw 3 & skip).
-  * Scheduled random Chaos World Events trigger every 2 turns (or via ↯ / ⊙): Tremor (≈: ±1…6 to all, never straight to 0), Cyclone (⟳: pass whole hands clockwise), Curse Rain (☂: random ∫ or Δ curse), Amnesty (☮: wipes all curses, shields, blocks & hand caps), Event Horizon (⊙: halves all targets, never straight to 0), Famine (✖: everyone with 2+ cards loses 1 random card), Windfall (✦: everyone draws 2 bonus cards while draw pile > 4), Chaos Draw (◈: draws 1 random card from the draw pile and applies its effect to every player).
+  * Scheduled random Chaos World Events trigger every 4 turns (or via ↯ / ⊙): Tremor (≈: ±1…6 to all, never straight to 0), Cyclone (⟳: pass whole hands clockwise), Curse Rain (☂: random ∫ or Δ curse), Amnesty (☮: wipes all curses, shields, blocks & hand caps), Event Horizon (⊙: halves all targets, never straight to 0), Famine (✖: everyone with 2+ cards loses 1 random card), Windfall (✦: everyone draws 2 bonus cards while draw pile > 4), Chaos Draw (◈: draws 1 random card from the draw pile and applies its effect to every player).
 
 FULL CARD DECK & SET SCALING:
 - Standard mode unlocks all 32 standard card types; Chaos Mode adds the 11 Chaos exclusives (43 total types).
@@ -365,7 +365,7 @@ async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true, hmr: false },
+      server: { middlewareMode: true, hmr: false, ws: { server: httpServer } },
       appType: 'spa',
     });
     app.use(vite.middlewares);

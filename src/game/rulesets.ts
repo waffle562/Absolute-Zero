@@ -1,6 +1,6 @@
-import { addVal, scaleVal, valConst, valFromInt, type MathValue } from './mathEngine.ts';
+import { valFromInt, type MathValue } from './mathEngine.ts';
 
-export type RulesetId = 'standard' | 'chaos' | 'blitz' | 'overdrive' | 'rift';
+export type RulesetId = 'standard' | 'chaos' | 'blitz' | 'overdrive';
 
 export interface RulesetMeta {
   id: RulesetId;
@@ -37,9 +37,9 @@ export const RULESETS: Record<RulesetId, RulesetMeta> = {
     name: 'Chaos Theorem',
     shortName: 'Chaos',
     badgeText: 'Chaos Δ · 35s',
-    tagline: '35s/Turn · 28–42 Starts · Max 6 Cards · Shift Every 2 Turns',
+    tagline: '35s/Turn · 28–42 Starts · Max 6 Cards · Shift Every 4 Turns',
     description:
-      '35s per turn, 28–42 starts, 6-card limit (excess hits ALL!), Chaos shift every 2 turns, plus 11 Chaos cards.',
+      '35s per turn, 28–42 starts, 6-card limit (excess hits ALL!), Chaos shift every 4 turns, plus 11 Chaos cards.',
     startingHandSize: 5,
     playsPerTurn: 1,
     drawPerTurn: 1,
@@ -77,21 +77,6 @@ export const RULESETS: Record<RulesetId, RulesetMeta> = {
     hasLastChance: true,
     turnTimerSec: 25,
   },
-  rift: {
-    id: 'rift',
-    name: 'Complex Plane (ℂ)',
-    shortName: 'ℂ Plane',
-    badgeText: 'a + bi · 35s',
-    tagline: '35s/Turn · Complex (±8…16 ± 2…4i) · Boosted i & |x| Cards',
-    description:
-      '35s per turn on the complex plane (a + bi) with extra i, |x|, x², √ & ∇ cards — solve for 0 + 0i!',
-    startingHandSize: 5,
-    playsPerTurn: 1,
-    drawPerTurn: 1,
-    derivMaxDist: 10,
-    hasLastChance: true,
-    turnTimerSec: 35,
-  },
 };
 
 export const RULESET_LIST: RulesetMeta[] = [
@@ -99,7 +84,6 @@ export const RULESET_LIST: RulesetMeta[] = [
   RULESETS.chaos,
   RULESETS.blitz,
   RULESETS.overdrive,
-  RULESETS.rift,
 ];
 
 export function isValidRuleset(val: unknown): val is RulesetId {
@@ -107,8 +91,7 @@ export function isValidRuleset(val: unknown): val is RulesetId {
     val === 'standard' ||
     val === 'chaos' ||
     val === 'blitz' ||
-    val === 'overdrive' ||
-    val === 'rift'
+    val === 'overdrive'
   );
 }
 
@@ -123,13 +106,6 @@ export function buildStartValueForRuleset(
       return valFromInt(randInt(10, 7)); // 10..16
     case 'overdrive':
       return valFromInt(randInt(40, 25)); // 40..64
-    case 'rift': {
-      const reMag = randInt(8, 9); // 8..16
-      const imMag = randInt(2, 3); // 2..4
-      const reSign = randInt(0, 2) === 0 ? 1 : -1;
-      const imSign = randInt(0, 2) === 0 ? 1 : -1;
-      return addVal(valFromInt(reMag * reSign), scaleVal(valConst('i'), imMag * imSign, 1));
-    }
     case 'standard':
     default:
       return valFromInt(randInt(16, 9)); // 16..24

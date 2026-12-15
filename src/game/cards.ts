@@ -198,7 +198,6 @@ export function buildDeck(
   let uid = 1;
 
   const overdriveExtras = new Set(['triple', 'hole', 'double']);
-  const riftBoostIds = new Set(['i', 'abs', 'sq', 'sqrt', 'nabla']);
 
   for (const meta of Object.values(CARD_META)) {
     if (meta.type === 'chaos') {
@@ -214,8 +213,7 @@ export function buildDeck(
       continue;
     }
 
-    const copies = ruleset === 'rift' && riftBoostIds.has(meta.id) ? sets * 2 : sets;
-    for (let s = 0; s < copies; s++) {
+    for (let s = 0; s < sets; s++) {
       deck.push({ uid: uid++, id: meta.id });
     }
   }
@@ -1785,6 +1783,7 @@ export interface RunChaosEventResult {
   drawPile: CardInstance[];
   discardPile: CardInstance[];
   log: string;
+  detail?: string;
 }
 
 export function runChaosEvent(
@@ -1802,6 +1801,7 @@ export function runChaosEvent(
       discardPile:
         res.discarded.length > 0 ? [...discardPileIn, ...res.discarded] : [...discardPileIn],
       log: res.log,
+      detail: res.detail,
     };
   }
 
@@ -1814,6 +1814,7 @@ export function runChaosEvent(
       drawPile,
       discardPile,
       log: `${meta.sym} CHAOS EVENT — ${meta.name}! The draw pile was empty.`,
+      detail: 'The draw pile was empty',
     };
   }
 
@@ -1838,6 +1839,7 @@ export function runChaosEvent(
     drawPile: applied.drawPile,
     discardPile: applied.discardPile,
     log: `${meta.sym} CHAOS EVENT — ${meta.name}! Drew ${cardLabel} from the draw pile and applied it to EVERY player!${extra}`,
+    detail: `Drew ${cardLabel}${extra ? ` · ${applied.logs.join(' ')}` : ''}`,
   };
 }
 

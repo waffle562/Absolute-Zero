@@ -39,7 +39,7 @@ export const FAQ_ITEMS: FaqItem[] = [
       '- **Calculus & Complex (`∫`, `d/dx`, `lim`, `∇`, `i`)**: `∫` curses `+e` & blocks `d/dx` finish; `d/dx` zeros `|z| ≤ 10` or lifts `∫`; `lim` nudges `1` closer & shields `×2/x²/x³`; `∇` purges all curses/shields & halves (or zeros `|z| ≤ 5`); `i` plays `+i`, `-i`, `×i (90°)`, `×(−i) (−90°)`, or `×i² (−z)` to negate.',
       '- **Specials (`0`, `Σ`, `Δ`, `∅`, `⊂`, `⇄`)**: `0` sets `x⁰=1` (`4` in Chaos Mode); `Σ` adds/subtracts hand integers; `Δ` shifts `±2` & inflicts `Δ×2` curse; `∅` blocks next turn; `⊂` caps hand to 2 cards until next turn; `⇄` swaps Target Numbers & effects (and hands too in Chaos Mode!).',
       '- **Empty-Hand Rule**: Any unfinished player left with **0 cards** immediately draws **3 cards** and skips their turn!',
-      '- **Chaos Exclusives (`⚅`, `✹`, `☞`, `☣`, `×3`, `↯`, `☠`, `⊙`, `⏩`, `❖`, `☢`)**: Only in Chaos Mode (`28–42` starts, **6-card max hand** where excess cards trigger on **every player**, random Chaos turn every 2 turns)—Chaos Die (`⚅`), Detonate (`✹`), Pickpocket (`☞`), Plague (`☣`), Overload (`×3`), Storm Caller (`↯`), Blood Pact (`☠`), Event Horizon (`⊙`), Double Turn (`⏩`), Card Morph (`❖`), and Nuclear (`☢`).',
+      '- **Chaos Exclusives (`⚅`, `✹`, `☞`, `☣`, `×3`, `↯`, `☠`, `⊙`, `⏩`, `❖`, `☢`)**: Only in Chaos Mode (`28–42` starts, **6-card max hand** where excess cards trigger on **every player**, random Chaos turn every 4 turns)—Chaos Die (`⚅`), Detonate (`✹`), Pickpocket (`☞`), Plague (`☣`), Overload (`×3`), Storm Caller (`↯`), Blood Pact (`☠`), Event Horizon (`⊙`), Double Turn (`⏩`), Card Morph (`❖`), and Nuclear (`☢`).',
     ].join('\n'),
     followUps: [
       'How does Chaos Mode work?',
@@ -141,7 +141,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: 'How do we play together in LAN / Wi-Fi Mode?',
     keywords: ['lan', 'wi-fi', 'wifi', 'phone', 'android', 'device', 'multiplayer', 'room', 'invite', 'share'],
     answer:
-      'Pick **LAN / Wi-Fi** on the start screen and click **Create LAN Room** to get a 4-character Room Code and invite link. Other players on laptops, Android, or iOS open the **Shared App URL** (or local Wi-Fi link) and join with that Room Code—each device sees only its own private 5-card hand while the table syncs live.',
+      'Pick **LAN / Wi-Fi** on the start screen and click **Create LAN Room** to get a 4-character Room Code. Other players on laptops, Android, or iOS enter that Room Code under **Join a Room**—each device sees only its own private 5-card hand while the table syncs live.',
     followUps: [
       'Can we mix human phones and CPU bots in one room?',
       'What happens if a player disconnects or leaves?',
@@ -207,12 +207,12 @@ export const FAQ_ITEMS: FaqItem[] = [
       'blood pact',
     ],
     answer: [
-      '**Chaos Mode** starts everyone at **28–42**, caps hands at **6 cards max** (any excess cards are drawn and applied to **every active player**!), makes `sin`/`cos`/`0` add **+3**, makes `⇄` swap **hands too**, triggers a **random Chaos turn every 2 turns**, and adds **11 exclusive Chaos cards**:',
+      '**Chaos Mode** starts everyone at **28–42**, caps hands at **6 cards max** (any excess cards are drawn and applied to **every active player**!), makes `sin`/`cos`/`0` add **+3**, makes `⇄` swap **hands too**, triggers a **random Chaos turn every 4 turns**, and adds **11 exclusive Chaos cards**:',
       '- **⚅ Chaos Die**: Target becomes random `±1…15`. **✹ Detonate**: Pushes foe `+3` away from `0` & drops 2 random cards. **☞ Pickpocket**: Steals 1 random card from foe (2+ cards).',
       '- **☣ Plague**: Inflicts both `∫` (`+e`) & `Δ×2`. **×3 Overload**: Multiplies by 3 (or shatters `lim`). **↯ Storm Caller**: Triggers a random Chaos Event immediately.',
       '- **☠ Blood Pact**: Self `÷2`, sacrificing 2 random cards. **⊙ Event Horizon**: Triggers Event Horizon (`÷2` everyone).',
       '- **⏩ Double Turn**: Play **2 cards** on your next turn. **❖ Card Morph**: Replaces all cards in a target’s hand. **☢ Nuclear**: Reduces every player’s hand to **1 card** (0-card players draw 3 & skip!).',
-      '- **8 Random Chaos Events** (every 2 turns): **Tremor (`≈`)** `±1…6`, **Cyclone (`⟳`)** rotate hands, **Curse Rain (`☂`)** random `∫/Δ`, **Amnesty (`☮`)** cleanse all effects, **Event Horizon (`⊙`)** halve all, **Famine (`✖`)** lose 1 card, **Windfall (`✦`)** +2 cards, **Chaos Draw (`◈`)** draw a random card from the draw pile and apply its effect to every player.',
+      '- **8 Random Chaos Events** (every 4 turns): **Tremor (`≈`)** `±1…6`, **Cyclone (`⟳`)** rotate hands, **Curse Rain (`☂`)** random `∫/Δ`, **Amnesty (`☮`)** cleanse all effects, **Event Horizon (`⊙`)** halve all, **Famine (`✖`)** lose 1 card, **Windfall (`✦`)** +2 cards, **Chaos Draw (`◈`)** draw a random card from the draw pile and apply its effect to every player.',
     ].join('\n'),
     followUps: [
       'What are all the card types and what does every card do?',
@@ -221,14 +221,12 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     id: 'new_game_modes',
-    question: 'What are Delta Blitz, Chain Rule (2×), Complex Plane, Series Sprint, and Overflow Theorem?',
+    question: 'What are Delta Blitz, Chain Rule (2×), Series Sprint, and Overflow Theorem?',
     keywords: [
       'blitz',
       'delta blitz',
       'overdrive',
       'chain rule',
-      'complex plane',
-      'rift',
       'series sprint',
       'zero rush',
       'rush',
@@ -243,10 +241,9 @@ export const FAQ_ITEMS: FaqItem[] = [
     ],
     answer: [
       '- **Linear Standard (Local & LAN)**: **30s** turn clock, targets **16–24**, classic 32-card formula deck.',
-      '- **Chaos Theorem (Local & LAN)**: **35s** turn clock, starts at **28–42**, 6-card max hand, Chaos Shift every 2 turns, plus 11 Chaos cards.',
+      '- **Chaos Theorem (Local & LAN)**: **35s** turn clock, starts at **28–42**, 6-card max hand, Chaos Shift every 4 turns, plus 11 Chaos cards.',
       '- **Delta Blitz (dt→0) (Local & LAN)**: **10s** shot clock, starts at **10–16**, 4-card hands, draw **2** cards/turn, `d/dx` max distance **6**, no Last Chance draw.',
       '- **Chain Rule (2×) (Local & LAN)**: **25s** per play (**2 cards every turn**), targets **40–64**, 6-card hand, draw **2** cards/turn, plus `×3`, `⊙` & `⏩` cards.',
-      '- **Complex Plane (ℂ) (Local & LAN)**: **35s** turn clock, start on the complex plane `(a + bi)` with extra `i`, `|x|`, `x²`, `√`, and `∇` cards.',
       '- **Series Sprint (Solo Arcade)**: 60-second solo survival sprint clearing escalating targets (`+12s` per clear, with `Reroll -5s` and `Skip -8s`).',
       '- **Overflow Theorem (Threshold Duel)**: Permute 3 hidden formula terms against math challengers like **Modulo Imp (`a mod b`)**, **Vector Baron**, **Lady Asymptote**, and **Lady Singularity**! Push the rival past their Critical Limit (`+10` past = **Supercritical** for 2× Credits), raise your Formula Load `Σx` to unlock stronger **Theorem Tricks**, and upgrade your Rank!',
     ].join('\n'),
@@ -255,9 +252,10 @@ export const FAQ_ITEMS: FaqItem[] = [
       'How do d/dx and the last-to-zero rule work?',
     ],
   },
+];
+
+const FOLLOWUP_ANSWERS: Array<{ keywords: string[]; answer: string; followUps: string[] }> = [
   {
-    id: 'outside_scope',
-    question: 'What questions are outside the scope of this tutor?',
     keywords: [
       'outside',
       'out of scope',
@@ -265,22 +263,18 @@ export const FAQ_ITEMS: FaqItem[] = [
       'off topic',
       'off-topic',
       'unrelated',
-      'limit',
       'what can you answer',
     ],
     answer: [
       OUT_OF_SCOPE_NOTICE,
-      '- **Covered:** Card effects, Chaos Theorem & world events, Delta Blitz / Chain Rule 2× / Complex Plane / Series Sprint / Overflow Theorem, `∫ / Δ / lim / ∇` interactions, `sin / cos / ln / ⌊x⌋ / x!` formulas, complex `i`, 2-player Last Chance, Best of 3, Daily Zero, and LAN / Android setup.',
+      '- **Covered:** Card effects, Chaos Theorem & world events, Delta Blitz / Chain Rule 2× / Series Sprint / Overflow Theorem, `∫ / Δ / lim / ∇` interactions, `sin / cos / ln / ⌊x⌋ / x!` formulas, complex `i`, 2-player Last Chance, Best of 3, Daily Zero, and LAN / Android setup.',
       '- **Outside Scope:** Unrelated general chat, school homework not tied to a `| Zero |` card, coding help, weather, news, or other games.',
     ].join('\n'),
     followUps: [
       'What are all the card types and what does every card do?',
-      'What are Delta Blitz, Chain Rule (2×), Complex Plane, Series Sprint, and Overflow Theorem?',
+      'What are Delta Blitz, Chain Rule (2×), Series Sprint, and Overflow Theorem?',
     ],
   },
-];
-
-const FOLLOWUP_ANSWERS: Array<{ keywords: string[]; answer: string; followUps: string[] }> = [
   {
     keywords: ['curse', 'block d/dx', 'cancels ∫', 'cancel ∫', 'lifts ∫'],
     answer:
@@ -511,14 +505,12 @@ const IN_SCOPE_HINTS = [
   'blitz',
   'overdrive',
   'chain rule',
-  'complex plane',
   'series sprint',
   'overflow',
   'supercritical',
   'modulo',
   'asymptote',
   'singularity',
-  'rift',
   'rush',
   'reflux',
   'roulette',

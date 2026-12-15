@@ -79,7 +79,7 @@ interface ServerGameState {
   chaosSeed: number;
   chaosCountdown: number;
   pendingChaosEvent: ChaosTrigger | null;
-  lastChaosEvent: { kind: ChaosEventKind; turnNumber: number } | null;
+  lastChaosEvent: { kind: ChaosEventKind; turnNumber: number; detail?: string } | null;
   turnTimerEndsAt: number | null;
 }
 
@@ -190,8 +190,16 @@ export class LanRoomManager {
   }
 
   attachWebSocket(httpServer: http.Server): void {
-    const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+    const wss = new WebSocketServer({ noServer: true });
     this.wss = wss;
+
+    httpServer.on('upgrade', (req, socket, head) => {
+      const pathname = (req.url || '').split('?')[0];
+      if (pathname !== '/ws') return;
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        wss.emit('connection', ws, req);
+      });
+    });
 
     wss.on('connection', (rawWs) => {
       const ws = rawWs as AuthedSocket;
@@ -1302,7 +1310,7 @@ export class LanRoomManager {
         game.players = res.players;
         game.drawPile = res.drawPile;
         game.discardPile = res.discardPile;
-        game.lastChaosEvent = { kind: evKind, turnNumber: game.turnNumber };
+        game.lastChaosEvent = { kind: evKind, turnNumber: game.turnNumber, detail: res.detail };
         game.pendingChaosEvent = null;
         if (game.chaosCountdown <= 0) {
           game.chaosCountdown = nextChaosCountdown(evRng);

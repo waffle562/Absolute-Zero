@@ -280,11 +280,21 @@ function formatCardTypeLabel(type: CardType): string {
   return type === 'operator' ? 'Operation' : capitalize(type);
 }
 
+export function getHandGridClass(count: number): string {
+  if (count <= 3) return 'grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2.5';
+  if (count === 4) return 'grid grid-cols-4 sm:flex sm:flex-wrap gap-1.5 sm:gap-2.5';
+  if (count === 5) return 'grid grid-cols-5 sm:flex sm:flex-wrap gap-1 sm:gap-2.5';
+  if (count === 6) return 'grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2.5';
+  return 'grid grid-cols-4 sm:flex sm:flex-wrap gap-1 sm:gap-2.5';
+}
+
 interface DuelCardProps {
   card: CardInstance;
   selectable: boolean;
   isSelected: boolean;
   compact?: boolean;
+  fluidMobile?: boolean;
+  denseMobile?: boolean;
   onSelect?: () => void;
   onSelectUid?: (uid: number) => void;
 }
@@ -295,6 +305,8 @@ export const DuelCard = React.memo(
     selectable,
     isSelected,
     compact = false,
+    fluidMobile = false,
+    denseMobile = false,
     onSelect,
     onSelectUid,
   }: DuelCardProps) {
@@ -314,8 +326,14 @@ export const DuelCard = React.memo(
       }}
       className={`group relative overflow-hidden flex flex-col justify-between text-center select-none rounded-xl bg-gradient-to-b ${theme.cardBgClass} border-2 transition-[transform,border-color,box-shadow] duration-150 ease-out shrink-0 ${
         compact
-          ? 'w-[62px] sm:w-[74px] h-[86px] sm:h-[102px] p-1 sm:p-1.5 pointer-events-none border-white/25'
-          : 'snap-start w-[88px] sm:w-[108px] md:w-[116px] lg:w-[128px] min-h-[120px] sm:min-h-[144px] md:min-h-[154px] lg:min-h-[170px] p-1.5 sm:p-2.5 shadow-[0_8px_20px_rgba(0,0,0,0.45)] active:scale-[0.95]'
+          ? 'w-[42px] sm:w-[68px] h-[56px] sm:h-[92px] p-0.5 sm:p-1.5 pointer-events-none border-white/25'
+          : fluidMobile
+          ? `w-full min-w-0 sm:w-[98px] md:w-[104px] lg:w-[120px] ${
+              denseMobile
+                ? 'min-h-[82px] p-1 sm:p-2'
+                : 'min-h-[78px] p-1.5 sm:p-2'
+            } sm:min-h-[136px] md:min-h-[144px] lg:min-h-[160px] shadow-[0_6px_16px_rgba(0,0,0,0.45)] active:scale-[0.95]`
+          : 'snap-start w-[84px] sm:w-[98px] md:w-[104px] lg:w-[120px] min-h-[116px] sm:min-h-[136px] md:min-h-[144px] lg:min-h-[160px] p-1.5 sm:p-2 shadow-[0_8px_20px_rgba(0,0,0,0.45)] active:scale-[0.95]'
       } ${
         isSelected
           ? m.type === 'chaos'
@@ -378,11 +396,17 @@ export const DuelCard = React.memo(
 
       {/* Card Top Index Strip */}
       <div
-        className={`relative z-10 flex items-center justify-between gap-1 px-1.5 py-0.5 rounded-md border text-[10px] sm:text-[11px] font-bold ${theme.headerBgClass} ${theme.headerTextClass}`}
+        className={`relative z-10 flex items-center justify-between gap-1 px-1 sm:px-1.5 py-0.5 rounded-md border font-bold ${
+          compact ? 'text-[9px] sm:text-[11px]' : denseMobile ? 'text-[9px] sm:text-[11px]' : 'text-[10px] sm:text-[11px]'
+        } ${theme.headerBgClass} ${theme.headerTextClass}`}
       >
         <span className="font-mono-num shrink-0">{m.sym}</span>
         {!compact && (
-          <span className="font-semibold text-[8.5px] sm:text-[9.5px] tracking-wide uppercase truncate">
+          <span
+            className={`font-semibold text-[8.5px] sm:text-[9.5px] tracking-wide uppercase truncate ${
+              denseMobile ? 'hidden sm:inline' : ''
+            }`}
+          >
             {formatCardTypeLabel(m.type)}
           </span>
         )}
@@ -393,19 +417,39 @@ export const DuelCard = React.memo(
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute rounded-full border ${theme.medallionClass} ${
-            compact ? 'w-9 h-9 sm:w-10 sm:h-10' : 'w-11 h-11 sm:w-14 sm:h-14 lg:w-[70px] lg:h-[70px]'
+            compact
+              ? 'w-7 h-7 sm:w-10 sm:h-10'
+              : fluidMobile && denseMobile
+              ? 'w-8 h-8 sm:w-14 sm:h-14 lg:w-[70px] lg:h-[70px]'
+              : fluidMobile
+              ? 'w-9 h-9 sm:w-14 sm:h-14 lg:w-[70px] lg:h-[70px]'
+              : 'w-11 h-11 sm:w-14 sm:h-14 lg:w-[70px] lg:h-[70px]'
           }`}
         />
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute rounded-full border border-dashed opacity-35 ${theme.frameClass} ${
-            compact ? 'w-7 h-7 sm:w-8 sm:h-8' : 'w-9 h-9 sm:w-11 sm:h-11 lg:w-[56px] lg:h-[56px]'
+            compact
+              ? 'w-5 h-5 sm:w-8 sm:h-8'
+              : fluidMobile && denseMobile
+              ? 'w-6 h-6 sm:w-11 sm:h-11 lg:w-[56px] lg:h-[56px]'
+              : fluidMobile
+              ? 'w-7 h-7 sm:w-11 sm:h-11 lg:w-[56px] lg:h-[56px]'
+              : 'w-9 h-9 sm:w-11 sm:h-11 lg:w-[56px] lg:h-[56px]'
           }`}
         />
         <div
           className={`relative font-mono-num font-extrabold leading-none ${theme.symbolClass} ${
             compact
-              ? 'text-lg sm:text-2xl'
+              ? 'text-sm sm:text-2xl'
+              : fluidMobile && denseMobile
+              ? m.sym.length >= 3
+                ? 'text-[1.05rem] sm:text-[1.7rem] lg:text-[2rem]'
+                : 'text-[1.45rem] sm:text-[2.4rem] lg:text-[2.8rem]'
+              : fluidMobile
+              ? m.sym.length >= 3
+                ? 'text-[1.15rem] sm:text-[1.7rem] lg:text-[2rem]'
+                : 'text-[1.6rem] sm:text-[2.4rem] lg:text-[2.8rem]'
               : m.sym.length >= 3
               ? 'text-[1.35rem] sm:text-[1.7rem] lg:text-[2rem]'
               : 'text-[1.95rem] sm:text-[2.4rem] lg:text-[2.8rem]'
@@ -417,11 +461,29 @@ export const DuelCard = React.memo(
 
       {/* Footer Name & Hint */}
       <div className="relative z-10 pt-0.5">
-        <div className={`font-display font-bold leading-tight truncate ${theme.nameTextClass} ${compact ? 'text-[9px] sm:text-[9.5px]' : 'text-[10.5px] sm:text-[12px] lg:text-[13px]'}`}>
+        <div
+          className={`font-display font-bold leading-tight truncate ${theme.nameTextClass} ${
+            compact
+              ? 'text-[8px] sm:text-[9.5px]'
+              : fluidMobile && denseMobile
+              ? 'text-[9px] sm:text-[12px] lg:text-[13px]'
+              : fluidMobile
+              ? 'text-[9.5px] sm:text-[12px] lg:text-[13px]'
+              : 'text-[10.5px] sm:text-[12px] lg:text-[13px]'
+          }`}
+        >
           {m.name}
         </div>
         {!compact && (
-          <div className={`text-[9px] sm:text-[10px] lg:text-[11px] leading-tight mt-0.5 line-clamp-2 ${theme.hintTextClass}`}>
+          <div
+            className={`leading-tight mt-0.5 ${theme.hintTextClass} ${
+              fluidMobile && denseMobile
+                ? 'hidden sm:block text-[10px] lg:text-[11px] line-clamp-2'
+                : fluidMobile
+                ? 'text-[8.5px] sm:text-[10px] lg:text-[11px] line-clamp-1 sm:line-clamp-2'
+                : 'text-[9px] sm:text-[10px] lg:text-[11px] line-clamp-2'
+            }`}
+          >
             {m.hint}
           </div>
         )}
@@ -435,6 +497,8 @@ export const DuelCard = React.memo(
     prev.selectable === next.selectable &&
     prev.isSelected === next.isSelected &&
     prev.compact === next.compact &&
+    prev.fluidMobile === next.fluidMobile &&
+    prev.denseMobile === next.denseMobile &&
     prev.onSelect === next.onSelect &&
     prev.onSelectUid === next.onSelectUid
 );
