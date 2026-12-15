@@ -236,8 +236,8 @@ export function getRivalForStage(stage: number): OverflowRival {
   return {
     stage,
     characterId: base.characterId,
-    name: stage > 4 ? `${base.name} +${stage - 4}` : base.name,
-    title: stage > 4 ? `Theorem Gauntlet #${stage}` : base.title,
+    name: stage > RIVAL_ROSTER.length ? `${base.name} +${stage - RIVAL_ROSTER.length}` : base.name,
+    title: stage > RIVAL_ROSTER.length ? `Theorem Gauntlet #${stage}` : base.title,
     limit,
     accent: base.accent,
   };

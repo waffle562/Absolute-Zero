@@ -57,7 +57,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
           aria-modal="true"
           aria-label="Install | Zero |"
         >
-          <div className="w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-2xl bg-[#0d3528] border border-white/20 p-6 shadow-2xl text-slate-100">
+          <div className="w-full max-w-sm max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#0d3528] border border-white/20 p-6 shadow-2xl text-slate-100">
             <div className="flex items-start justify-between gap-3 mb-3">
               <h3 className="font-display text-xl font-bold text-white">
                 {isIOS ? 'Install on iPhone / iPad' : 'Install on Android'}
@@ -66,7 +66,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
                 type="button"
                 onClick={() => setShowGuide(false)}
                 aria-label="Close install instructions"
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
+                className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-white/10"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -104,7 +104,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
             <button
               type="button"
               onClick={() => setShowGuide(false)}
-              className="w-full px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm"
+              className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm"
             >
               Got It
             </button>

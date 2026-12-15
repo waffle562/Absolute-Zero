@@ -143,31 +143,37 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
         replyText = local.reply;
         followUps = local.followUps;
       } else {
-        const res = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(9000),
-          body: JSON.stringify({
-            messages: nextHistory.map((m) => ({ role: m.role, text: m.text })),
-            context,
-          }),
-        });
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 9000);
+        try {
+          const res = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              messages: nextHistory.map((m) => ({ role: m.role, text: m.text })),
+              context,
+            }),
+          });
 
-        const data = (await res.json()) as {
-          reply?: string;
-          followUps?: string[];
-        };
+          const data = (await res.json()) as {
+            reply?: string;
+            followUps?: string[];
+          };
 
-        if (!res.ok || !data.reply) {
-          const local = answerRulesFallback(trimmed, context);
-          replyText = local.reply;
-          followUps = local.followUps;
-        } else {
-          replyText = data.reply;
-          followUps =
-            Array.isArray(data.followUps) && data.followUps.length > 0
-              ? data.followUps
-              : answerRulesFallback(trimmed, context).followUps;
+          if (!res.ok || !data.reply) {
+            const local = answerRulesFallback(trimmed, context);
+            replyText = local.reply;
+            followUps = local.followUps;
+          } else {
+            replyText = data.reply;
+            followUps =
+              Array.isArray(data.followUps) && data.followUps.length > 0
+                ? data.followUps
+                : answerRulesFallback(trimmed, context).followUps;
+          }
+        } finally {
+          window.clearTimeout(timeoutId);
         }
       }
     } catch {
@@ -301,7 +307,7 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
 
       {/* Collapsible FAQ Drawer when conversation is active */}
       {activeTab === 'personal' && messages.length > 0 && showFaqDrawer && (
-        <div className="max-h-64 overflow-y-auto px-4 py-3 bg-[#082219] border-b border-white/15 space-y-2">
+        <div className="max-h-64 overflow-y-auto overscroll-contain px-4 py-3 bg-[#082219] border-b border-white/15 space-y-2">
           <div className="text-xs font-semibold text-amber-300">Frequently Asked Questions</div>
           <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 px-3 py-2.5 text-[11px] leading-relaxed text-amber-100/95">
             <strong className="text-amber-200 block mb-0.5">Questions Outside Chatbot Scope</strong>
@@ -324,7 +330,7 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
       {/* Room Shared Q&A Feed */}
       {lanRoom && activeTab === 'room' ? (
         <>
-          <div ref={roomScrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
+          <div ref={roomScrollRef} className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3">
             {lanRoom.sharedChat.length === 0 ? (
               <div className="rounded-xl bg-white/5 border border-white/10 p-4 text-sm text-slate-200 leading-relaxed space-y-2">
                 <p>
@@ -388,7 +394,7 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
       ) : (
         <>
           {/* Personal Messages Area */}
-          <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3">
             {messages.length === 0 ? (
               <div className="space-y-3">
                 <div className="rounded-xl bg-white/5 border border-white/10 p-3.5 text-sm text-slate-200 leading-relaxed">

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Atom,
   BookOpen,
@@ -30,16 +30,56 @@ import {
   preloadCardFx3D,
   TargetImpactBadge,
 } from './components/CardPlayEffects';
+import DailyZeroView from './components/DailyZeroView';
+import LanTable from './components/LanTable';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import RefluxRouletteView from './components/RefluxRouletteView';
 import { SharedAppNotice } from './components/SharedAppNotice';
+import ZeroRushView from './components/ZeroRushView';
 
-const DailyZeroView = lazy(() => import('./components/DailyZeroView'));
-const ZeroRushView = lazy(() => import('./components/ZeroRushView'));
-const RefluxRouletteView = lazy(() => import('./components/RefluxRouletteView'));
-const LanTable = lazy(() => import('./components/LanTable'));
 const MatchReplayModal = lazy(() => import('./components/MatchReplayModal'));
 const RulesChatbot = lazy(() => import('./components/RulesChatbot'));
+
+class ModalErrorBoundary extends Component<{ children: ReactNode; onReset?: () => void }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="fixed inset-0 z-[70] bg-black/80 flex items-center justify-center p-4">
+          <div className="w-full max-w-xs rounded-2xl bg-[#0d3528] border border-white/20 p-5 text-center space-y-3">
+            <p className="text-sm text-slate-200">Panel failed to load. Please reload to refresh cached files.</p>
+            <div className="flex gap-2 justify-center">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs"
+              >
+                Reload
+              </button>
+              {this.props.onReset && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    this.setState({ hasError: false });
+                    this.props.onReset?.();
+                  }}
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-white/10 text-white font-semibold text-xs"
+                >
+                  Close
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 import { getActionTones } from './game/actionTone';
 import {
   ActionOption,
@@ -72,7 +112,13 @@ import {
 import { getTodayDateKey, loadDailyZeroBest } from './game/dailyZero';
 import { loadZeroRushBest, ZeroRushBest } from './game/zeroRush';
 import { loadRefluxSave, RefluxSaveData } from './game/refluxMode';
-import { getDuelCpuCharacter, getMultiCpuCharacter } from './game/characters';
+import {
+  CHARACTERS,
+  type CharacterId,
+  DUEL_OPPONENT_IDS,
+  getDuelCpuCharacter,
+  getMultiCpuCharacter,
+} from './game/characters';
 import {
   buildStartValueForRuleset,
   RULESETS,
@@ -128,6 +174,7 @@ interface GameState {
   format: GameFormat;
   duelMode: DuelMode;
   cpuDiff: CpuDifficulty;
+  cpuCharId?: CharacterId | 'auto';
   ruleset: RulesetId;
   chaos: boolean;
   chaosSeed: number;
@@ -221,6 +268,7 @@ export default function App() {
   const [duelMode, setDuelMode] = useState<DuelMode>('cpu');
   const [duelMatchType, setDuelMatchType] = useState<'single' | 'bo3'>('single');
   const [cpuDiff, setCpuDiff] = useState<CpuDifficulty>('normal');
+  const [duelCpuCharId, setDuelCpuCharId] = useState<CharacterId | 'auto'>('auto');
   const [ruleset, setRuleset] = useState<RulesetId>('standard');
   const chaosMode = ruleset === 'chaos';
   const [playerCount, setPlayerCount] = useState<number>(4);
@@ -646,13 +694,15 @@ export default function App() {
       matchSeats: SeatSetup[],
       matchCpuDiff: CpuDifficulty,
       seriesConfig?: SeriesState,
-      rulesetOverride?: RulesetId
+      rulesetOverride?: RulesetId,
+      cpuCharIdOverride?: CharacterId | 'auto'
     ) => {
       clearPendingAI();
       clearPendingResolve();
       setShowReplay(false);
       const count = matchFormat === 'duel' ? 2 : Math.min(6, Math.max(3, matchCount));
       const activeRuleset = rulesetOverride ?? ruleset;
+      const activeCpuCharId = cpuCharIdOverride ?? duelCpuCharId;
       const ruleMeta = RULESETS[activeRuleset];
       const chaos = activeRuleset === 'chaos';
       const deck = buildDeck(count, activeRuleset);
@@ -691,7 +741,10 @@ export default function App() {
         });
         players.push({
           idx: 1,
-          name: matchDuelMode === 'cpu' ? getDuelCpuCharacter(matchCpuDiff).name : 'Player 2',
+          name:
+            matchDuelMode === 'cpu'
+              ? getDuelCpuCharacter(matchCpuDiff, activeCpuCharId).name
+              : 'Player 2',
           isCPU: matchDuelMode === 'cpu',
           value: startVal,
           hand: deck.splice(0, ruleMeta.startingHandSize),
@@ -747,6 +800,7 @@ export default function App() {
         format: matchFormat,
         duelMode: matchDuelMode,
         cpuDiff: matchCpuDiff,
+        cpuCharId: activeCpuCharId,
         ruleset: activeRuleset,
         chaos,
         chaosSeed,
@@ -781,13 +835,13 @@ export default function App() {
       });
       setScreen('game');
     },
-    [clearPendingAI, clearPendingResolve, duelMatchType, ruleset, skipHandoff]
+    [clearPendingAI, clearPendingResolve, duelCpuCharId, duelMatchType, ruleset, skipHandoff]
   );
 
   const startNewGame = useCallback(() => {
     if (format === 'lan') return;
-    launchMatch(format, duelMode, playerCount, seats, cpuDiff, undefined, ruleset);
-  }, [cpuDiff, duelMode, format, launchMatch, playerCount, ruleset, seats]);
+    launchMatch(format, duelMode, playerCount, seats, cpuDiff, undefined, ruleset, duelCpuCharId);
+  }, [cpuDiff, duelCpuCharId, duelMode, format, launchMatch, playerCount, ruleset, seats]);
 
   const restartPreviousGame = useCallback(() => {
     if (!game) {
@@ -806,7 +860,16 @@ export default function App() {
       seriesWinnerIdx: null,
       lastRoundAward: null,
     };
-    launchMatch(game.format, game.duelMode, game.players.length, prevSeats, game.cpuDiff, freshSeries, game.ruleset);
+    launchMatch(
+      game.format,
+      game.duelMode,
+      game.players.length,
+      prevSeats,
+      game.cpuDiff,
+      freshSeries,
+      game.ruleset,
+      game.cpuCharId
+    );
   }, [game, launchMatch, seats, startNewGame]);
 
   const startNextSeriesGame = useCallback(() => {
@@ -823,7 +886,16 @@ export default function App() {
       seriesWinnerIdx: null,
       lastRoundAward: null,
     };
-    launchMatch(game.format, game.duelMode, 2, prevSeats, game.cpuDiff, nextSeries, game.ruleset);
+    launchMatch(
+      game.format,
+      game.duelMode,
+      2,
+      prevSeats,
+      game.cpuDiff,
+      nextSeries,
+      game.ruleset,
+      game.cpuCharId
+    );
   }, [game, launchMatch, seats]);
 
   const finalizeTurn = useCallback(
@@ -2053,7 +2125,7 @@ export default function App() {
 
       {/* Compact Single-Row Arena Top Bar */}
       <header
-        className={`sticky top-0 z-30 h-14 px-3 sm:px-6 border-b flex items-center justify-between gap-3 sm:gap-6 pt-[env(safe-area-inset-top)] ${
+        className={`sticky top-0 z-30 min-h-12 sm:min-h-14 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] px-3 sm:px-6 border-b flex items-center justify-between gap-2.5 sm:gap-6 ${
           isChaosArena
             ? 'bg-[#17040a]/95 border-red-400/25'
             : 'bg-[#061812]/95 border-white/10'
@@ -2261,10 +2333,10 @@ export default function App() {
           <div
             aria-hidden="true"
             onClick={() => setShowMobileMenu(false)}
-            className="lg:hidden fixed inset-0 top-14 z-35 bg-black/55"
+            className="lg:hidden fixed inset-0 top-[calc(3rem+env(safe-area-inset-top))] sm:top-[calc(3.5rem+env(safe-area-inset-top))] z-35 bg-black/55"
           />
           <div
-            className={`lg:hidden fixed inset-x-0 top-14 z-40 px-3.5 pt-2.5 pb-4 border-b border-white/15 shadow-2xl space-y-2.5 animate-sheet-down ${
+            className={`lg:hidden fixed inset-x-0 top-[calc(3rem+env(safe-area-inset-top))] sm:top-[calc(3.5rem+env(safe-area-inset-top))] z-40 max-h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain px-3.5 pt-2.5 pb-4 border-b border-white/15 shadow-2xl space-y-2.5 animate-sheet-down ${
               isChaosArena ? 'bg-[#1a050b]/97' : 'bg-[#071a14]/97'
             }`}
             role="dialog"
@@ -2349,18 +2421,18 @@ export default function App() {
 
       {/* Start Screen */}
       {screen === 'start' && (
-        <main className="relative z-10 flex-1 flex items-center justify-center px-3.5 sm:px-6 py-4 sm:py-8">
-          <section className={`w-full max-w-5xl rounded-2xl border p-4 sm:p-7 lg:p-8 shadow-2xl animate-panel-in ${
+        <main className="relative z-10 flex-1 flex items-center justify-center px-2.5 sm:px-6 py-3 sm:py-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <section className={`w-full max-w-5xl rounded-2xl border p-3.5 sm:p-6 lg:p-7 shadow-2xl animate-panel-in ${
             isChaosArena ? 'arena-panel-chaos border-red-400/35' : 'arena-panel border-white/15'
           }`}>
-            <div className="mb-5 sm:mb-6">
-              <div className="text-xs font-semibold text-amber-300 tracking-wide mb-1.5">
+            <div className="mb-4 sm:mb-5">
+              <div className="text-[11px] sm:text-xs font-semibold text-amber-300 tracking-wide mb-1">
                 Mathematical Formula Duel · Δ Blitz · Chain Rule 2× · Complex Plane · Chaos · Overflow Theorem
               </div>
-              <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-white text-balance">
+              <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-white text-balance">
                 | Zero |
               </h1>
-              <p className="text-slate-300 text-sm sm:text-base leading-relaxed max-w-2xl mt-2">
+              <p className="text-slate-300 text-xs sm:text-base leading-relaxed max-w-2xl mt-1.5 sm:mt-2">
                 Play numbers, constants, and calculus cards to steer your Target Number to exact{' '}
                 <strong className="text-white">0</strong>. Players who reach 0 are safe—only the{' '}
                 <strong className="text-white">last player left to zero loses</strong> (or the farthest from 0 if the draw pile empties).
@@ -2368,13 +2440,13 @@ export default function App() {
             </div>
 
             {/* Format Selector: Duel vs Pass-and-Play Multiplayer vs LAN / Wi-Fi */}
-            <div className="mb-6">
-              <span className="block text-xs font-semibold text-slate-300 mb-2.5">Choose Game Format</span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+            <div className="mb-4 sm:mb-5">
+              <span className="block text-xs font-semibold text-slate-300 mb-2">Choose Game Format</span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setFormat('duel')}
-                  className={`btn-game-choice min-h-[68px] text-left p-4 rounded-xl border ${
+                  className={`btn-game-choice min-h-[58px] text-left p-3 sm:p-4 rounded-xl border ${
                     format === 'duel'
                       ? 'bg-amber-500/15 border-amber-400 text-white shadow-[0_0_20px_rgba(245,158,11,0.16)]'
                       : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
@@ -2388,7 +2460,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setFormat('multi')}
-                  className={`btn-game-choice min-h-[68px] text-left p-4 rounded-xl border ${
+                  className={`btn-game-choice min-h-[58px] text-left p-3 sm:p-4 rounded-xl border ${
                     format === 'multi'
                       ? 'bg-amber-500/15 border-amber-400 text-white shadow-[0_0_20px_rgba(245,158,11,0.16)]'
                       : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
@@ -2402,7 +2474,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setFormat('lan')}
-                  className={`btn-game-choice min-h-[68px] text-left p-4 rounded-xl border ${
+                  className={`btn-game-choice min-h-[58px] text-left p-3 sm:p-4 rounded-xl border ${
                     format === 'lan'
                       ? 'bg-amber-500/15 border-amber-400 text-white shadow-[0_0_20px_rgba(245,158,11,0.16)]'
                       : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
@@ -2421,14 +2493,14 @@ export default function App() {
 
             {/* Duel Mode Options */}
             {format === 'duel' && (
-              <div className="mb-6 space-y-4">
+              <div className="mb-4 sm:mb-5 space-y-3 sm:space-y-4">
                 <div>
                   <span className="block text-xs font-semibold text-slate-300 mb-2">Choose Opponent</span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
                     <button
                       type="button"
                       onClick={() => setDuelMode('cpu')}
-                      className={`btn-game-choice min-h-[60px] text-left p-4 rounded-xl border ${
+                      className={`btn-game-choice min-h-[54px] text-left p-3 sm:p-4 rounded-xl border ${
                         duelMode === 'cpu'
                           ? 'bg-amber-500/15 border-amber-400 text-white'
                           : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
@@ -2442,7 +2514,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setDuelMode('pvp')}
-                      className={`btn-game-choice min-h-[60px] text-left p-4 rounded-xl border ${
+                      className={`btn-game-choice min-h-[54px] text-left p-3 sm:p-4 rounded-xl border ${
                         duelMode === 'pvp'
                           ? 'bg-amber-500/15 border-amber-400 text-white'
                           : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
@@ -2483,23 +2555,67 @@ export default function App() {
                   </div>
 
                   {duelMode === 'cpu' && (
-                    <div>
-                      <span className="block text-xs font-semibold text-slate-300 mb-2">CPU Difficulty</span>
-                      <div className="grid grid-cols-3 gap-2">
-                        {(['easy', 'normal', 'hard'] as const).map((lvl) => (
+                    <div className="space-y-3">
+                      <div>
+                        <span className="block text-xs font-semibold text-slate-300 mb-2">CPU Difficulty</span>
+                        <div className="grid grid-cols-3 gap-2">
+                          {(['easy', 'normal', 'hard'] as const).map((lvl) => (
+                            <button
+                              key={lvl}
+                              type="button"
+                              onClick={() => setCpuDiff(lvl)}
+                              className={`btn-game-choice min-h-[44px] px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold border whitespace-nowrap ${
+                                cpuDiff === lvl
+                                  ? 'bg-amber-500 text-slate-950 border-amber-400'
+                                  : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                              }`}
+                            >
+                              {capitalize(lvl)}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="block text-xs font-semibold text-slate-300 mb-2">
+                          CPU Opponent Avatar
+                        </span>
+                        <div className="flex flex-wrap gap-2">
                           <button
-                            key={lvl}
                             type="button"
-                            onClick={() => setCpuDiff(lvl)}
-                            className={`btn-game-choice min-h-[44px] px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold border whitespace-nowrap ${
-                              cpuDiff === lvl
+                            onClick={() => setDuelCpuCharId('auto')}
+                            className={`btn-game-choice min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                              duelCpuCharId === 'auto'
                                 ? 'bg-amber-500 text-slate-950 border-amber-400'
                                 : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
                             }`}
                           >
-                            {capitalize(lvl)}
+                            Auto ({getDuelCpuCharacter(cpuDiff).name.split(' ')[0]})
                           </button>
-                        ))}
+                          {DUEL_OPPONENT_IDS.map((id) => {
+                            const ch = CHARACTERS[id];
+                            const selected = duelCpuCharId === id;
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                onClick={() => setDuelCpuCharId(id)}
+                                className={`btn-game-choice min-h-[44px] pl-1.5 pr-3 py-1 rounded-xl text-xs font-bold border inline-flex items-center gap-2 ${
+                                  selected
+                                    ? 'bg-sky-400/20 text-white border-sky-300 ring-1 ring-sky-300/60'
+                                    : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
+                                }`}
+                              >
+                                <CharacterAvatar
+                                  characterId={id}
+                                  size="sm"
+                                  mood={selected ? 'acting' : 'idle'}
+                                />
+                                <span>{ch.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   )}
@@ -2594,9 +2710,9 @@ export default function App() {
 
             {/* Ruleset Selector (Standard, Blitz, Overdrive, Complex Rift, Chaos) */}
             {format !== 'lan' && (
-              <div className="mb-6">
+              <div className="mb-4 sm:mb-5">
                 <span className="block text-xs font-semibold text-slate-300 mb-2">Choose Ruleset</span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
                   {RULESET_LIST.map((mode) => {
                     const selected = ruleset === mode.id;
                     const activeClasses =
@@ -2615,7 +2731,7 @@ export default function App() {
                         key={mode.id}
                         type="button"
                         onClick={() => setRuleset(mode.id)}
-                        className={`btn-game-choice min-h-[76px] text-left p-3.5 sm:p-4 rounded-xl border ${
+                        className={`btn-game-choice min-h-[64px] text-left p-3 sm:p-3.5 rounded-xl border ${
                           selected
                             ? activeClasses
                             : 'bg-white/5 border-white/15 text-slate-200 hover:bg-white/10'
@@ -2807,9 +2923,10 @@ export default function App() {
                 <a
                   href="/absolute-zero.html"
                   download="absolute-zero.html"
+                  title="Classic 32-card Duel & Same-Device standalone HTML; install app for all modes"
                   className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 font-semibold text-xs sm:text-sm text-slate-200 inline-flex items-center whitespace-nowrap"
                 >
-                  Download Offline HTML
+                  Classic Offline HTML
                 </a>
               </div>
             </div>
@@ -2819,91 +2936,59 @@ export default function App() {
 
       {/* ==================== DAILY ZERO PUZZLE ==================== */}
       {screen === 'daily' && (
-        <Suspense
-          fallback={
-            <main className="relative z-10 flex-1 flex items-center justify-center p-6 text-sm text-slate-300">
-              Loading Daily Zero…
-            </main>
-          }
-        >
-          <DailyZeroView
-            soundEnabled={soundEnabled}
-            voiceEnabled={voiceEnabled}
-            fxSpeed={fxSpeed}
-            onBack={() => setScreen('start')}
-            onBestUpdated={(_dateKey, bestUsed) => setDailyBest(bestUsed)}
-          />
-        </Suspense>
+        <DailyZeroView
+          soundEnabled={soundEnabled}
+          voiceEnabled={voiceEnabled}
+          fxSpeed={fxSpeed}
+          onBack={() => setScreen('start')}
+          onBestUpdated={(_dateKey, bestUsed) => setDailyBest(bestUsed)}
+        />
       )}
 
       {/* ==================== ZERO RUSH SOLO SURVIVAL ==================== */}
       {screen === 'rush' && (
-        <Suspense
-          fallback={
-            <main className="relative z-10 flex-1 flex items-center justify-center p-6 text-sm text-slate-300">
-              Loading Zero Rush…
-            </main>
-          }
-        >
-          <ZeroRushView
-            soundEnabled={soundEnabled}
-            voiceEnabled={voiceEnabled}
-            fxSpeed={fxSpeed}
-            onBack={() => setScreen('start')}
-            onBestUpdated={(nextBest) => setRushBest(nextBest)}
-          />
-        </Suspense>
+        <ZeroRushView
+          soundEnabled={soundEnabled}
+          voiceEnabled={voiceEnabled}
+          fxSpeed={fxSpeed}
+          onBack={() => setScreen('start')}
+          onBestUpdated={(nextBest) => setRushBest(nextBest)}
+        />
       )}
 
-      {/* ==================== REFLUX ROULETTE (DRUNKEN GODDESS INSPIRED) ==================== */}
+      {/* ==================== OVERFLOW THEOREM ==================== */}
       {screen === 'reflux' && (
-        <Suspense
-          fallback={
-            <main className="relative z-10 flex-1 flex items-center justify-center p-6 text-sm text-slate-300">
-              Loading Reflux Roulette…
-            </main>
-          }
-        >
-          <RefluxRouletteView
-            soundEnabled={soundEnabled}
-            voiceEnabled={voiceEnabled}
-            fxSpeed={fxSpeed}
-            onBack={() => setScreen('start')}
-            onSaveUpdated={(nextSave) => setRefluxSave(nextSave)}
-          />
-        </Suspense>
+        <RefluxRouletteView
+          soundEnabled={soundEnabled}
+          voiceEnabled={voiceEnabled}
+          fxSpeed={fxSpeed}
+          onBack={() => setScreen('start')}
+          onSaveUpdated={(nextSave) => setRefluxSave(nextSave)}
+        />
       )}
 
       {/* ==================== LAN / WI-FI LOBBY & TABLE ==================== */}
       {screen === 'lan' && lanRoom && (
-        <Suspense
-          fallback={
-            <main className="relative z-10 flex-1 flex items-center justify-center p-6 text-sm text-slate-300">
-              Loading LAN Table…
-            </main>
-          }
-        >
-          <LanTable
-            room={lanRoom}
-            wsConnected={wsConnected}
-            soundEnabled={soundEnabled}
-            voiceEnabled={voiceEnabled}
-            fxSpeed={fxSpeed}
-            toast={lanToast}
-            selectedCardUid={lanSelectedCardUid}
-            selectedTargetIdx={lanSelectedTargetIdx}
-            onSelectCard={setLanSelectedCardUid}
-            onSelectTarget={setLanSelectedTargetIdx}
-            onSend={sendLanMessage}
-            onLeave={leaveLanRoom}
-            onCardClickTone={() => triggerTone(520, 0.06, 'triangle', 0.05)}
-          />
-        </Suspense>
+        <LanTable
+          room={lanRoom}
+          wsConnected={wsConnected}
+          soundEnabled={soundEnabled}
+          voiceEnabled={voiceEnabled}
+          fxSpeed={fxSpeed}
+          toast={lanToast}
+          selectedCardUid={lanSelectedCardUid}
+          selectedTargetIdx={lanSelectedTargetIdx}
+          onSelectCard={setLanSelectedCardUid}
+          onSelectTarget={setLanSelectedTargetIdx}
+          onSend={sendLanMessage}
+          onLeave={leaveLanRoom}
+          onCardClickTone={() => triggerTone(520, 0.06, 'triangle', 0.05)}
+        />
       )}
 
       {/* ==================== DUEL MODE TABLE ==================== */}
       {screen === 'game' && game && game.format === 'duel' && topPlayer && bottomPlayer && activePlayer && duelTargetPlayer && (
-        <main className="relative z-10 flex-1 w-full max-w-[1180px] mx-auto px-3 sm:px-6 py-2.5 sm:py-4 flex flex-col gap-2.5 sm:gap-3.5">
+        <main className="relative z-10 flex-1 w-full max-w-[1180px] mx-auto px-2.5 sm:px-6 py-2 sm:py-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2 sm:gap-3">
           {renderChaosBanner(game)}
           {game.series.enabled && (
             <div className="rounded-xl arena-panel border border-white/15 px-3.5 py-2 flex items-center justify-between gap-2.5 flex-wrap text-xs sm:text-sm">
@@ -2941,7 +3026,7 @@ export default function App() {
             onClick={() => {
               if (canInteract) setDuelTargetSide('opp');
             }}
-            className={`relative rounded-2xl border p-3 sm:p-4 flex flex-col gap-2.5 transition-all duration-200 ${
+            className={`relative rounded-2xl border p-2.5 sm:p-3.5 flex flex-col gap-2 transition-all duration-200 ${
               canInteract ? 'cursor-pointer' : ''
             } ${
               activeFx && isPlayerAffectedByEvent(activeFx, topIdx, topPlayer.finished)
@@ -2971,8 +3056,9 @@ export default function App() {
                 <div className="flex items-center gap-3 min-w-0">
                   {topPlayer.isCPU && (
                     <CharacterAvatar
-                      characterId={getDuelCpuCharacter(game.cpuDiff).id}
-                      size="md"
+                      characterId={getDuelCpuCharacter(game.cpuDiff, game.cpuCharId).id}
+                      size="lg"
+                      mood={game.turnIdx === topIdx ? 'acting' : 'idle'}
                     />
                   )}
                   <div className="min-w-0">
@@ -2993,7 +3079,7 @@ export default function App() {
                     </div>
                     <div className={`text-xs mt-0.5 truncate ${getStatusTextClass(topPlayer)}`}>
                       {topPlayer.isCPU
-                        ? `${getDuelCpuCharacter(game.cpuDiff).title} · ${formatStatusTags(topPlayer)}`
+                        ? `${getDuelCpuCharacter(game.cpuDiff, game.cpuCharId).title} · ${formatStatusTags(topPlayer)}`
                         : formatStatusTags(topPlayer)}
                     </div>
                   </div>
@@ -3024,11 +3110,11 @@ export default function App() {
           </section>
 
           {/* Compact Center Piles & Move Log */}
-          <section className="rounded-2xl bg-black/30 border border-white/12 p-2.5 sm:p-3.5 grid grid-cols-[auto_auto_1fr] gap-2.5 sm:gap-4 items-center">
+          <section className="rounded-2xl bg-black/30 border border-white/12 p-2 sm:p-3 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-4 items-center">
             <div className="flex flex-col items-center gap-1">
               <span className="text-[10px] sm:text-xs font-semibold text-slate-300">Deck</span>
-              <div className="w-[54px] h-[74px] sm:w-[76px] sm:h-[104px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
-                <span className="font-mono-num text-lg sm:text-2xl font-extrabold text-amber-400 leading-none">
+              <div className="w-[48px] h-[66px] sm:w-[68px] sm:h-[92px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
+                <span className="font-mono-num text-base sm:text-2xl font-extrabold text-amber-400 leading-none">
                   {game.drawPile.length}
                 </span>
                 <span className="text-[9px] sm:text-[11px] text-slate-300 mt-0.5">cards</span>
@@ -3037,7 +3123,7 @@ export default function App() {
 
             <div className="flex flex-col items-center gap-1">
               <span className="text-[10px] sm:text-xs font-semibold text-slate-300">Discard</span>
-              <div className="w-[54px] h-[74px] sm:w-[76px] sm:h-[104px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
+              <div className="w-[48px] h-[66px] sm:w-[68px] sm:h-[92px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
                 {game.discardPile.length === 0 ? (
                   <span className="text-[10px] sm:text-xs text-slate-400">Empty</span>
                 ) : (
@@ -3058,7 +3144,7 @@ export default function App() {
 
           {/* Active Player HUD + Thumb Command Dock */}
           <section
-            className={`relative mt-auto rounded-2xl border p-3 sm:p-4 flex flex-col gap-2.5 sm:gap-3 transition-all duration-200 ${
+            className={`relative mt-auto rounded-2xl border p-2.5 sm:p-3.5 flex flex-col gap-2 sm:gap-2.5 transition-all duration-200 ${
               activeFx && isPlayerAffectedByEvent(activeFx, bottomIdx, bottomPlayer.finished)
                 ? activeFx.hitZero
                   ? 'z-[35] bg-[#030b08]/95 border-emerald-300 ring-4 ring-emerald-400/40 scale-[1.01]'
@@ -3140,13 +3226,13 @@ export default function App() {
               </div>
 
               {/* Swipeable Hand Rail on Mobile / Wrap on Tablet & Desktop */}
-              <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible snap-x snap-mandatory gap-2.5 sm:gap-3 pt-3.5 pb-1.5 px-1 -mx-1 no-scrollbar">
+              <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible snap-x snap-mandatory touch-pan-x gap-2 sm:gap-2.5 pt-2.5 pb-1 px-1 -mx-1 no-scrollbar">
                 {game.awaitingHandoff
                   ? bottomPlayer.hand.map((c) => (
                       <div
                         key={c.uid}
                         aria-hidden="true"
-                        className="shrink-0 w-[96px] sm:w-[110px] h-[132px] sm:h-[146px] rounded-xl border border-white/20 bg-slate-900 flex items-center justify-center font-display text-2xl text-amber-400/60"
+                        className="shrink-0 w-[88px] sm:w-[108px] md:w-[116px] lg:w-[128px] h-[120px] sm:h-[144px] md:h-[154px] lg:h-[170px] rounded-xl border border-white/20 bg-slate-900 flex items-center justify-center font-display text-2xl text-amber-400/60"
                       >
                         ∑
                       </div>
@@ -3166,7 +3252,7 @@ export default function App() {
                       onClick={() =>
                         setGame((prev) => (prev ? { ...prev, selectedCardUid: null, toast: null } : prev))
                       }
-                      className="min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1"
+                      className="min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1"
                     >
                       <X className="w-3.5 h-3.5" />
                       <span>Clear</span>
@@ -3242,7 +3328,7 @@ export default function App() {
 
       {/* ==================== MULTIPLAYER MODE (3–6 PLAYERS, OWN TARGETS) ==================== */}
       {screen === 'game' && game && game.format === 'multi' && bottomPlayer && activePlayer && multiTargetPlayer && (
-        <main className="relative z-10 flex-1 w-full max-w-[1180px] mx-auto px-3 sm:px-6 py-2.5 sm:py-4 flex flex-col gap-2.5 sm:gap-3.5">
+        <main className="relative z-10 flex-1 w-full max-w-[1180px] mx-auto px-2.5 sm:px-6 py-2 sm:py-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2 sm:gap-3">
           {renderChaosBanner(game)}
           {/* Compact Player Targets Arena (2 cols on mobile, 3 cols on tablet & desktop) */}
           <section className="flex flex-col gap-1.5">
@@ -3267,7 +3353,7 @@ export default function App() {
                       if (!canInteract || p.finished) return;
                       setGame((prev) => (prev ? { ...prev, selectedTargetIdx: p.idx, toast: null } : prev));
                     }}
-                    className={`relative min-h-[82px] text-left rounded-2xl p-2.5 sm:p-4 border transition-all duration-200 active:scale-[0.98] ${
+                    className={`relative min-h-[72px] sm:min-h-[82px] text-left rounded-2xl p-2 sm:p-3.5 border transition-all duration-200 active:scale-[0.98] ${
                       isImpacted
                         ? activeFx?.hitZero
                           ? 'z-[35] bg-[#030b08]/95 border-emerald-300 ring-4 ring-emerald-400/40 scale-[1.01]'
@@ -3297,6 +3383,7 @@ export default function App() {
                             <CharacterAvatar
                               characterId={getMultiCpuCharacter(p.idx, p.name).id}
                               size="sm"
+                              mood={isTurn ? 'acting' : 'idle'}
                             />
                           )}
                           <span className="font-display font-bold text-xs sm:text-sm text-white truncate">
@@ -3345,11 +3432,11 @@ export default function App() {
           </section>
 
           {/* Compact Center Piles & Move Log */}
-          <section className="rounded-2xl bg-black/30 border border-white/12 p-2.5 sm:p-3.5 grid grid-cols-[auto_auto_1fr] gap-2.5 sm:gap-4 items-center">
+          <section className="rounded-2xl bg-black/30 border border-white/12 p-2 sm:p-3 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-4 items-center">
             <div className="flex flex-col items-center gap-1">
               <span className="text-[10px] sm:text-xs font-semibold text-slate-300">Deck</span>
-              <div className="w-[54px] h-[74px] sm:w-[76px] sm:h-[104px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
-                <span className="font-mono-num text-lg sm:text-2xl font-extrabold text-amber-400 leading-none">
+              <div className="w-[48px] h-[66px] sm:w-[68px] sm:h-[92px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
+                <span className="font-mono-num text-base sm:text-2xl font-extrabold text-amber-400 leading-none">
                   {game.drawPile.length}
                 </span>
                 <span className="text-[9px] sm:text-[11px] text-slate-300 mt-0.5">cards</span>
@@ -3358,7 +3445,7 @@ export default function App() {
 
             <div className="flex flex-col items-center gap-1">
               <span className="text-[10px] sm:text-xs font-semibold text-slate-300">Discard</span>
-              <div className="w-[54px] h-[74px] sm:w-[76px] sm:h-[104px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
+              <div className="w-[48px] h-[66px] sm:w-[68px] sm:h-[92px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
                 {game.discardPile.length === 0 ? (
                   <span className="text-[10px] sm:text-xs text-slate-400">Empty</span>
                 ) : (
@@ -3379,7 +3466,7 @@ export default function App() {
 
           {/* Active Player's Hand + Thumb Target & Action Dock */}
           <section
-            className={`mt-auto rounded-2xl border p-3 sm:p-4 flex flex-col gap-2.5 sm:gap-3 ${
+            className={`mt-auto rounded-2xl border p-2.5 sm:p-3.5 flex flex-col gap-2 sm:gap-2.5 ${
               game.turnIdx === bottomIdx ? 'arena-panel border-amber-400/75 ring-1 ring-amber-400/30' : 'arena-panel border-white/15'
             }`}
           >
@@ -3426,13 +3513,13 @@ export default function App() {
               )}
             </div>
 
-            <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible snap-x snap-mandatory gap-2.5 sm:gap-3 pt-3.5 pb-1.5 px-1 -mx-1 no-scrollbar">
+            <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible snap-x snap-mandatory touch-pan-x gap-2 sm:gap-2.5 pt-2.5 pb-1 px-1 -mx-1 no-scrollbar">
               {game.awaitingHandoff || (hasMultipleHumans && !skipHandoff && activePlayer.isCPU)
                 ? bottomPlayer.hand.map((c) => (
                     <div
                       key={c.uid}
                       aria-hidden="true"
-                      className="shrink-0 w-[96px] sm:w-[110px] h-[132px] sm:h-[146px] rounded-xl border border-white/20 bg-slate-900 flex items-center justify-center font-display text-2xl text-amber-400/60"
+                      className="shrink-0 w-[88px] sm:w-[108px] md:w-[116px] lg:w-[128px] h-[120px] sm:h-[144px] md:h-[154px] lg:h-[170px] rounded-xl border border-white/20 bg-slate-900 flex items-center justify-center font-display text-2xl text-amber-400/60"
                     >
                       ∑
                     </div>
@@ -3451,14 +3538,14 @@ export default function App() {
                     onClick={() =>
                       setGame((prev) => (prev ? { ...prev, selectedCardUid: null, toast: null } : prev))
                     }
-                    className="min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1"
+                    className="min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1"
                   >
                     <X className="w-3.5 h-3.5" />
                     <span>Clear</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                <div className="flex items-center gap-1.5 overflow-x-auto touch-pan-x pb-1 no-scrollbar">
                   <span className="text-[11px] font-semibold text-slate-400 shrink-0 pr-1">Target:</span>
                   {game.players
                     .filter((p) => !p.finished)
@@ -3537,7 +3624,7 @@ export default function App() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl bg-[#0d3528] border border-white/20 p-5 sm:p-7 shadow-2xl animate-panel-in"
+            className="w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#0d3528] border border-white/20 p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl animate-panel-in"
           >
             <h2 className="font-display text-2xl font-bold mb-3">How to Play</h2>
             <div className="text-sm text-slate-200 leading-relaxed space-y-2.5 mb-6">
@@ -3558,7 +3645,7 @@ export default function App() {
                 </li>
                 <li>
                   <strong>Operations &amp; Formulas (×2, ÷2, x², √, x³, ∛x, x!, |x|, 2ˣ, ⌊x⌋, ln, sin, cos):</strong>{' '}
-                  Scale, square/cube, take square or cube roots, factorials (<strong>x!</strong> for 0–12, 0!=1),
+                  Scale, square/cube, take square or cube roots, factorials (<strong>x!</strong> for 0–12, 0! = 1),
                   absolute value/modulus (<strong>|x|</strong>), powers of 2 (<strong>2ˣ</strong>), floor, or ln.
                 </li>
                 <li>
@@ -3666,7 +3753,7 @@ export default function App() {
       {/* End-of-Match Screen */}
       {screen === 'game' && game && game.gameOver && (
         <div className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 sm:p-5" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-[#0d3528] border border-white/20 p-6 sm:p-7 shadow-2xl">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#0d3528] border border-white/20 p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl">
             <h2 className="font-display text-3xl font-bold mb-2">
               {game.isDraw
                 ? 'Draw!'
@@ -3775,19 +3862,25 @@ export default function App() {
         </div>
       )}
       {screen === 'game' && game && game.gameOver && showReplay && (
-        <Suspense fallback={null}>
-          <MatchReplayModal
-            open={showReplay}
-            onClose={() => setShowReplay(false)}
-            players={game.players.map((p) => ({ idx: p.idx, name: p.name }))}
-            initialDistances={game.initialDistances}
-            history={game.replayHistory}
-          />
-        </Suspense>
+        <ModalErrorBoundary onReset={() => setShowReplay(false)}>
+          <Suspense fallback={null}>
+            <MatchReplayModal
+              open={showReplay}
+              onClose={() => setShowReplay(false)}
+              players={game.players.map((p) => ({ idx: p.idx, name: p.name }))}
+              initialDistances={game.initialDistances}
+              history={game.replayHistory}
+            />
+          </Suspense>
+        </ModalErrorBoundary>
       )}
       <OfflineIndicator />
       {!isHandoffCurtainOpen && (
-        <footer className="relative z-10 mt-auto px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-[11px] font-medium tracking-wide text-white/45 select-none">
+        <footer
+          className={`relative z-10 mt-auto px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-[11px] font-medium tracking-wide text-white/45 select-none ${
+            screen === 'start' ? '' : 'hidden sm:block'
+          }`}
+        >
           made by Mark Jeve
         </footer>
       )}
@@ -3804,42 +3897,44 @@ export default function App() {
       )}
 
       {chatEverOpened && (
-        <Suspense fallback={null}>
-          <RulesChatbot
-            open={showChat && !isHandoffCurtainOpen}
-            onClose={() => setShowChat(false)}
-            context={{
-              screen:
-                screen === 'lan'
-                  ? lanRoom?.phase === 'playing'
+        <ModalErrorBoundary onReset={() => setShowChat(false)}>
+          <Suspense fallback={null}>
+            <RulesChatbot
+              open={showChat && !isHandoffCurtainOpen}
+              onClose={() => setShowChat(false)}
+              context={{
+                screen:
+                  screen === 'lan'
+                    ? lanRoom?.phase === 'playing'
+                      ? 'game'
+                      : 'start'
+                    : screen === 'daily' || screen === 'rush' || screen === 'reflux'
                     ? 'game'
-                    : 'start'
-                  : screen === 'daily' || screen === 'rush' || screen === 'reflux'
-                  ? 'game'
-                  : screen,
-              format: screen === 'lan' ? 'multi' : game?.format ?? (format === 'lan' ? 'multi' : format),
-              playerCount:
+                    : screen,
+                format: screen === 'lan' ? 'multi' : game?.format ?? (format === 'lan' ? 'multi' : format),
+                playerCount:
+                  screen === 'lan' && lanRoom
+                    ? lanRoom.seats.length
+                    : game
+                    ? game.players.length
+                    : format === 'duel'
+                    ? 2
+                    : playerCount,
+              }}
+              lanRoom={
                 screen === 'lan' && lanRoom
-                  ? lanRoom.seats.length
-                  : game
-                  ? game.players.length
-                  : format === 'duel'
-                  ? 2
-                  : playerCount,
-            }}
-            lanRoom={
-              screen === 'lan' && lanRoom
-                ? {
-                    code: lanRoom.code,
-                    myPlayerId: lanRoom.myPlayerId,
-                    sharedChat: lanRoom.sharedChat,
-                    onShareToRoom: (question, answer) =>
-                      sendLanMessage({ type: 'room:shareChat', question, answer }),
-                  }
-                : null
-            }
-          />
-        </Suspense>
+                  ? {
+                      code: lanRoom.code,
+                      myPlayerId: lanRoom.myPlayerId,
+                      sharedChat: lanRoom.sharedChat,
+                      onShareToRoom: (question, answer) =>
+                        sendLanMessage({ type: 'room:shareChat', question, answer }),
+                    }
+                  : null
+              }
+            />
+          </Suspense>
+        </ModalErrorBoundary>
       )}
       {screen === 'game' && (
         <CardActivationOverlay

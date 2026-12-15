@@ -1,21 +1,34 @@
 import React from 'react';
 import { CHARACTERS, type CharacterId } from '../game/characters';
 
+export type CharacterAvatarSize = 'sm' | 'md' | 'lg' | 'xl';
+export type CharacterAvatarMood = 'idle' | 'acting' | 'danger';
+
 interface CharacterAvatarProps {
   characterId: CharacterId;
-  size?: 'sm' | 'md' | 'lg';
+  size?: CharacterAvatarSize;
+  mood?: CharacterAvatarMood;
   className?: string;
 }
 
 export const CharacterAvatar: React.FC<CharacterAvatarProps> = React.memo(
-  ({ characterId, size = 'md', className = '' }) => {
+  ({ characterId, size = 'md', mood = 'idle', className = '' }) => {
     const ch = CHARACTERS[characterId];
     const dims =
       size === 'sm'
         ? 'w-9 h-9 rounded-xl'
         : size === 'lg'
         ? 'w-14 h-14 sm:w-16 sm:h-16 rounded-2xl'
+        : size === 'xl'
+        ? 'w-20 h-20 sm:w-24 sm:h-24 rounded-2xl'
         : 'w-11 h-11 rounded-xl';
+
+    const moodBorderClass =
+      mood === 'danger'
+        ? 'border-rose-400/80 ring-2 ring-rose-400/45 shadow-[0_0_20px_rgba(244,63,94,0.38)]'
+        : mood === 'acting'
+        ? 'border-sky-300/80 ring-2 ring-sky-300/45 shadow-[0_0_20px_rgba(56,189,248,0.35)]'
+        : 'border-white/20';
 
     const isImp = characterId === 'modulo_imp';
     const isSovereign = characterId === 'singularity' || characterId === 'asymptote';
@@ -23,7 +36,7 @@ export const CharacterAvatar: React.FC<CharacterAvatarProps> = React.memo(
 
     return (
       <div
-        className={`relative shrink-0 overflow-hidden border border-white/20 flex items-center justify-center shadow-md select-none ${dims} ${className}`}
+        className={`relative shrink-0 overflow-hidden border flex items-center justify-center shadow-md select-none transition-all duration-300 ${dims} ${moodBorderClass} ${className}`}
         style={{
           background: `radial-gradient(circle at 30% 25%, ${ch.primaryHex}55, ${ch.secondaryHex}ee 85%)`,
         }}

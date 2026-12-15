@@ -132,7 +132,7 @@ export const CARD_META: Record<string, CardDef> = {
   sqrt: { id: 'sqrt', sym: '√', name: 'Square Root', type: 'operator', hint: 'Root rounded (√-1 = i)' },
   cube: { id: 'cube', sym: 'x³', name: 'Cube Power', type: 'operator', hint: 'Cube target (x³); breaks lim' },
   cbrt: { id: 'cbrt', sym: '∛x', name: 'Cube Root', type: 'operator', hint: 'Cube root rounded (±)' },
-  fact: { id: 'fact', sym: 'x!', name: 'Factorial', type: 'operator', hint: 'n! for 0≤n≤12 (0!=1)' },
+  fact: { id: 'fact', sym: 'x!', name: 'Factorial', type: 'operator', hint: 'n! for 0≤n≤12 (0! = 1)' },
   abs: { id: 'abs', sym: '|x|', name: 'Absolute Value', type: 'operator', hint: '|−x|→x or |a+bi|→real' },
   exp2: { id: 'exp2', sym: '2ˣ', name: 'Power of 2', type: 'operator', hint: 'Computes 2ⁿ (2⁰=1)' },
   floor: { id: 'floor', sym: '⌊x⌋', name: 'Floor', type: 'operator', hint: 'Round down to int' },
@@ -541,7 +541,7 @@ export function getCardActionsForTarget(
       nextInteg: target.integralActive,
       nextLimit: hasLimit,
       nextDelta: hasDelta,
-      desc: `${n}!=${factVal}`,
+      desc: `${n}! = ${factVal}`,
     }];
   }
 

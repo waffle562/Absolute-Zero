@@ -115,6 +115,14 @@ export const CHARACTERS: Record<CharacterId, CharacterProfile> = {
   },
 };
 
+export const DUEL_OPPONENT_IDS: CharacterId[] = [
+  'ada',
+  'gauss',
+  'pythagoras',
+  'euler',
+  'singularity',
+];
+
 const MULTI_CPU_ROSTER: CharacterId[] = [
   'ada',
   'gauss',
@@ -124,7 +132,13 @@ const MULTI_CPU_ROSTER: CharacterId[] = [
   'pythagoras',
 ];
 
-export function getDuelCpuCharacter(diff: CpuDifficulty): CharacterProfile {
+export function getDuelCpuCharacter(
+  diff: CpuDifficulty,
+  overrideId?: CharacterId | 'auto'
+): CharacterProfile {
+  if (overrideId && overrideId !== 'auto' && CHARACTERS[overrideId]) {
+    return CHARACTERS[overrideId];
+  }
   if (diff === 'easy') return CHARACTERS.pythagoras;
   if (diff === 'hard') return CHARACTERS.gauss;
   return CHARACTERS.ada;

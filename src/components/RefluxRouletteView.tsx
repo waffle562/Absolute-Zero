@@ -453,9 +453,9 @@ export default function RefluxRouletteView({
   const rivalRatio = Math.min(100, Math.round((rivalLoad / Math.max(1, rival.limit)) * 100));
 
   return (
-    <main className="relative z-10 flex-1 w-full max-w-[1040px] mx-auto px-3 sm:px-6 py-3 sm:py-5 flex flex-col gap-3 sm:gap-4">
+    <main className="relative z-10 flex-1 w-full max-w-[1040px] mx-auto px-2.5 sm:px-6 py-2 sm:py-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2.5 sm:gap-3.5">
       {/* Top Bar */}
-      <div className="rounded-2xl arena-panel-chaos border border-rose-400/35 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl arena-panel-chaos border border-rose-400/35 p-2.5 sm:p-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
@@ -497,12 +497,22 @@ export default function RefluxRouletteView({
       </div>
 
       {/* Duelist Load Meters */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <section className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
         {/* Rival Meter + Portrait */}
-        <div className="rounded-2xl arena-panel-chaos border border-rose-400/35 p-3.5 sm:p-4 space-y-2.5">
+        <div className="rounded-2xl arena-panel-chaos border border-rose-400/35 p-2.5 sm:p-4 space-y-2">
           <div className="flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <CharacterAvatar characterId={rival.characterId} size="md" />
+              <CharacterAvatar
+                characterId={rival.characterId}
+                size="xl"
+                mood={
+                  rivalRatio >= 75 || evalSummary?.outcome === 'rival_overflow'
+                    ? 'danger'
+                    : phase === 'shuffling' || phase === 'pick'
+                    ? 'acting'
+                    : 'idle'
+                }
+              />
               <div className="min-w-0">
                 <div className={`font-display font-bold text-base sm:text-lg truncate ${rival.accent}`}>
                   {rival.name}
@@ -530,7 +540,7 @@ export default function RefluxRouletteView({
         </div>
 
         {/* Player Meter & Safety Seals */}
-        <div className="rounded-2xl arena-panel border border-white/15 p-3.5 sm:p-4 space-y-2.5">
+        <div className="rounded-2xl arena-panel border border-white/15 p-2.5 sm:p-4 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="font-display font-bold text-base sm:text-lg text-white flex items-center gap-2">
@@ -563,7 +573,7 @@ export default function RefluxRouletteView({
       </section>
 
       {/* Center Table: 3 Formula Capsules */}
-      <section className="rounded-2xl arena-panel border border-white/15 p-4 sm:p-5 space-y-4">
+      <section className="rounded-2xl arena-panel border border-white/15 p-3 sm:p-4 space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="text-xs sm:text-sm font-semibold text-slate-200">{statusLog}</div>
           {armedSwap && (
@@ -573,7 +583,7 @@ export default function RefluxRouletteView({
           )}
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-4 max-w-2xl mx-auto">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4 max-w-2xl mx-auto">
           {tray.map((capsule, idx) => {
             const isFaceDown = phase === 'shuffling' || phase === 'pick';
             const isPeeked = phase === 'pick' && peekedSlot === idx;
@@ -589,16 +599,16 @@ export default function RefluxRouletteView({
                   type="button"
                   disabled={phase !== 'pick'}
                   onClick={() => handlePickCapsule(idx)}
-                  className={`min-h-[148px] sm:min-h-[172px] rounded-2xl border-2 border-amber-400/55 bg-gradient-to-b from-[#2b0914] to-[#12040a] p-3 flex flex-col items-center justify-center gap-2 transition-all ${
+                  className={`min-h-[116px] sm:min-h-[154px] rounded-2xl border-2 border-amber-400/55 bg-gradient-to-b from-[#2b0914] to-[#12040a] p-2 sm:p-3 flex flex-col items-center justify-center gap-1.5 sm:gap-2 transition-all ${
                     phase === 'shuffling'
                       ? 'animate-pulse opacity-85'
-                      : 'hover:-translate-y-1 hover:border-amber-300 active:scale-95 cursor-pointer shadow-lg'
+                      : '[@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:border-amber-300 active:scale-95 cursor-pointer shadow-lg'
                   }`}
                 >
-                  <span className="font-display text-2xl sm:text-3xl font-extrabold text-amber-300">
+                  <span className="font-display text-xl sm:text-3xl font-extrabold text-amber-300">
                     f{idx + 1}(x)
                   </span>
-                  <span className="font-display font-bold text-xs sm:text-sm text-amber-100">
+                  <span className="font-display font-bold text-[11px] sm:text-sm text-amber-100">
                     {phase === 'shuffling' ? 'Permuting…' : 'Unknown Term'}
                   </span>
                   <span className="text-[10px] sm:text-xs text-slate-300">
@@ -614,10 +624,10 @@ export default function RefluxRouletteView({
                 onClick={() => {
                   if (phase === 'pick') handlePickCapsule(idx);
                 }}
-                className={`min-h-[148px] sm:min-h-[172px] rounded-2xl border-2 p-3 sm:p-4 flex flex-col items-center justify-between text-center transition-all ${tierCardStyle(
+                className={`min-h-[116px] sm:min-h-[154px] rounded-2xl border-2 p-2 sm:p-3.5 flex flex-col items-center justify-between text-center transition-all ${tierCardStyle(
                   capsule.tier
                 )} ${
-                  phase === 'pick' ? 'cursor-pointer ring-2 ring-cyan-300/70 hover:-translate-y-1' : ''
+                  phase === 'pick' ? 'cursor-pointer ring-2 ring-cyan-300/70 [@media(hover:hover)]:hover:-translate-y-1' : ''
                 } ${
                   isPlayerPick
                     ? 'ring-4 ring-amber-400 scale-[1.03]'
@@ -626,7 +636,7 @@ export default function RefluxRouletteView({
                     : ''
                 }`}
               >
-                <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-85">
+                <div className="text-[9.5px] sm:text-xs font-bold uppercase tracking-wider opacity-85">
                   {isPlayerPick
                     ? evalSummary?.swapped
                       ? 'Yours (Swapped!)'
@@ -637,14 +647,14 @@ export default function RefluxRouletteView({
                     ? 'Probed!'
                     : capsule.tier}
                 </div>
-                <div className="font-display text-3xl sm:text-4xl font-extrabold font-mono-num">
+                <div className="font-display text-2xl sm:text-4xl font-extrabold font-mono-num">
                   {capsule.sym}
                 </div>
                 <div>
-                  <div className="font-display font-bold text-xs sm:text-sm leading-tight">
+                  <div className="font-display font-bold text-[11px] sm:text-sm leading-tight">
                     {capsule.name}
                   </div>
-                  <div className="text-[10px] sm:text-[11px] opacity-80 mt-0.5">{capsule.blurb}</div>
+                  <div className="text-[9.5px] sm:text-[11px] opacity-80 mt-0.5 line-clamp-2">{capsule.blurb}</div>
                 </div>
               </div>
             );
@@ -692,8 +702,8 @@ export default function RefluxRouletteView({
       </section>
 
       {/* Theorem Tricks Hand */}
-      <section className="rounded-2xl arena-panel border border-white/15 p-3.5 sm:p-4 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+      <section className="rounded-2xl arena-panel border border-white/15 p-2.5 sm:p-4 space-y-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <span className="font-display font-bold text-sm sm:text-base text-white flex items-center gap-1.5">
             <Sparkles className="w-4 h-4 text-amber-300" />
             <span>Theorem Tricks ({trickHand.length})</span>
@@ -708,7 +718,7 @@ export default function RefluxRouletteView({
             No Theorem Tricks left — draw 1 each round or stock up at the Theorem Shop.
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {trickHand.map((card) => {
               const def = TRICK_CARDS[card.id];
               const unlocked = playerLoad >= def.minLoad;
@@ -765,7 +775,7 @@ export default function RefluxRouletteView({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-2xl bg-[#19060d] border border-rose-400/35 p-5 sm:p-6 shadow-2xl space-y-4 animate-panel-in"
+            className="w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#19060d] border border-rose-400/35 p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl space-y-4 animate-panel-in"
           >
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -777,7 +787,8 @@ export default function RefluxRouletteView({
               <button
                 type="button"
                 onClick={() => setShowShop(false)}
-                className="min-w-[40px] min-h-[40px] rounded-xl bg-white/10 hover:bg-white/15 flex items-center justify-center"
+                aria-label="Close Theorem Shop"
+                className="min-w-[44px] min-h-[44px] rounded-xl bg-white/10 hover:bg-white/15 flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -819,9 +830,13 @@ export default function RefluxRouletteView({
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-2xl bg-[#19060d] border border-rose-400/40 p-6 shadow-2xl space-y-4 animate-panel-in">
+          <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#19060d] border border-rose-400/40 p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl space-y-4 animate-panel-in">
             <div className="flex items-center gap-3">
-              <CharacterAvatar characterId={rival.characterId} size="md" />
+              <CharacterAvatar
+                characterId={rival.characterId}
+                size="lg"
+                mood={matchResult.won ? 'danger' : 'acting'}
+              />
               <div className="min-w-0 flex-1">
                 <h2 className="font-display text-2xl font-extrabold text-white flex items-center gap-2">
                   {matchResult.won ? (

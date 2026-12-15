@@ -263,7 +263,7 @@ export default function DailyZeroView({
   const dist = distanceToZero(value);
 
   return (
-    <main className="relative z-10 flex-1 w-full max-w-[1040px] mx-auto px-3 sm:px-6 py-3 sm:py-5 flex flex-col gap-3 sm:gap-4">
+    <main className="relative z-10 flex-1 w-full max-w-[1040px] mx-auto px-2.5 sm:px-6 py-2 sm:py-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-2 sm:gap-3.5">
       {/* Header Bar */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -311,7 +311,7 @@ export default function DailyZeroView({
       </div>
 
       {/* Puzzle Target Card */}
-      <section className="relative rounded-2xl arena-panel border border-white/15 p-4 sm:p-5 flex flex-col gap-3 overflow-hidden">
+      <section className="relative rounded-2xl arena-panel border border-white/15 p-3 sm:p-4 flex flex-col gap-2 sm:gap-3 overflow-hidden">
         <TargetImpactBadge event={activeFx} playerIdx={0} durationMs={fxDurationMs} />
         <div
           className={`flex flex-col gap-3 transition-opacity duration-150 ${
@@ -437,7 +437,7 @@ export default function DailyZeroView({
       )}
 
       {/* Available Cards + Thumb Action Dock */}
-      <section className="mt-auto rounded-2xl arena-panel border border-white/15 p-3.5 sm:p-5 space-y-3">
+      <section className="mt-auto rounded-2xl arena-panel border border-white/15 p-2.5 sm:p-4 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="text-sm font-bold text-white">
@@ -456,14 +456,14 @@ export default function DailyZeroView({
           ) : null}
         </div>
 
-        <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible snap-x snap-mandatory gap-2.5 sm:gap-3 pt-3.5 pb-1.5 px-1 -mx-1 no-scrollbar">
+        <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible snap-x snap-mandatory touch-pan-x gap-2 sm:gap-2.5 pt-2.5 pb-1 px-1 -mx-1 no-scrollbar">
           {puzzle.cards.map((card) => {
             const isUsed = usedUids.includes(card.uid);
             if (isUsed) {
               return (
                 <div
                   key={card.uid}
-                  className="shrink-0 w-[104px] sm:w-[122px] lg:w-[134px] min-h-[146px] sm:min-h-[164px] lg:min-h-[176px] rounded-xl border border-dashed border-white/15 bg-black/25 flex flex-col items-center justify-center text-xs text-slate-500"
+                  className="shrink-0 w-[88px] sm:w-[108px] md:w-[116px] lg:w-[128px] min-h-[120px] sm:min-h-[144px] md:min-h-[154px] lg:min-h-[170px] rounded-xl border border-dashed border-white/15 bg-black/25 flex flex-col items-center justify-center text-xs text-slate-500"
                 >
                   <span className="font-mono-num font-bold text-lg">{CARD_META[card.id].sym}</span>
                   <span>Used</span>
@@ -492,7 +492,7 @@ export default function DailyZeroView({
               <button
                 type="button"
                 onClick={() => setSelectedCardUid(null)}
-                className="min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1"
+                className="min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/10 inline-flex items-center gap-1"
               >
                 <X className="w-3.5 h-3.5" />
                 <span>Clear</span>

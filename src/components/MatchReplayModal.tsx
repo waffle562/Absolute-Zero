@@ -76,7 +76,7 @@ export default function MatchReplayModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl bg-[#0d3528] border border-white/20 p-5 sm:p-6 shadow-2xl animate-panel-in"
+        className="w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl bg-[#0d3528] border border-white/20 p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl animate-panel-in"
       >
         <div className="flex items-center justify-between gap-3 mb-4 shrink-0">
           <div>
@@ -220,7 +220,7 @@ export default function MatchReplayModal({
         </div>
 
         {/* Scrollable Move List */}
-        <div className="flex-1 min-h-0 overflow-y-auto rounded-xl bg-black/25 border border-white/15 divide-y divide-white/10">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain rounded-xl bg-black/25 border border-white/15 divide-y divide-white/10">
           {history.length === 0 ? (
             <div className="p-4 text-xs text-slate-300 text-center">No turns were recorded.</div>
           ) : (

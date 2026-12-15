@@ -15,6 +15,28 @@ export interface CardFx3DProps {
 const MAX_CONCURRENT_WEBGL = 2;
 let activeWebglCount = 0;
 
+let cachedCompactGpu: boolean | null = null;
+function detectCompactGpu(): boolean {
+  if (cachedCompactGpu !== null) return cachedCompactGpu;
+  if (typeof window === 'undefined') return false;
+  const nav = window.navigator as Navigator & {
+    deviceMemory?: number;
+    connection?: { saveData?: boolean };
+  };
+  const ua = nav?.userAgent || '';
+  const isTouchUa =
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Kindle|Silk|Tablet/i.test(ua) ||
+    (nav?.platform === 'MacIntel' && typeof nav.maxTouchPoints === 'number' && nav.maxTouchPoints > 1);
+  const isCoarsePointer =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const lowCores = typeof nav?.hardwareConcurrency === 'number' && nav.hardwareConcurrency <= 4;
+  const lowMem = typeof nav?.deviceMemory === 'number' && nav.deviceMemory <= 4;
+  const saveData = Boolean(nav?.connection?.saveData);
+  cachedCompactGpu = isTouchUa || isCoarsePointer || lowCores || lowMem || saveData;
+  return cachedCompactGpu;
+}
+
 /* ============================================================================
    SOFTWARE WEBGL PROBE (CACHED ONCE)
    ============================================================================ */
@@ -121,7 +143,7 @@ function formatEffectSymbols(event: CardPlayEvent): EffectSymbols {
   } else if (event.cardId === 'cbrt') {
     main = '∛x';
   } else if (event.cardId === 'fact') {
-    main = rawDesc || 'x!';
+    main = rawDesc ? rawDesc.replace(/!=/g, '! = ') : 'x!';
     sub = 'FACTORIAL';
   } else if (event.cardId === 'abs') {
     main = rawDesc || '|x|';
@@ -598,11 +620,15 @@ function Canvas3DSymbolFallback({
     const draw = () => {
       const w = canvas.clientWidth || 340;
       const h = canvas.clientHeight || 160;
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const targetW = Math.round(w * dpr);
+      const targetH = Math.round(h * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
       }
       const t = reducedMotion ? 0.3 : (performance.now() - start) / 1000;
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx2d.clearRect(0, 0, w, h);
 
       const cx = w * 0.5;
@@ -689,7 +715,9 @@ export function CardFx3D({
     }
     const container = mountRef.current;
     if (!container) return;
-    if (activeWebglCount >= MAX_CONCURRENT_WEBGL) {
+    const isCompactGpu = detectCompactGpu();
+    const maxConcurrent = isCompactGpu ? 1 : MAX_CONCURRENT_WEBGL;
+    if (activeWebglCount >= maxConcurrent) {
       setFallbackMode(true);
       return;
     }
@@ -698,9 +726,9 @@ export function CardFx3D({
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
+        antialias: !isSoftwareGl && !isCompactGpu,
         alpha: true,
-        powerPreference: 'high-performance',
+        powerPreference: isCompactGpu ? 'default' : 'high-performance',
       });
     } catch {
       setFallbackMode(true);
@@ -722,7 +750,9 @@ export function CardFx3D({
 
     try {
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.setPixelRatio(
+        isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, isCompactGpu ? 1.25 : 1.75)
+      );
       renderer.setClearColor(0x000000, 0);
 
       const canvas = renderer.domElement;
@@ -741,7 +771,8 @@ export function CardFx3D({
       camera.position.set(0, 0, baseCamZ);
       renderer.setSize(width0, height0, false);
 
-      const maxAniso = isSoftwareGl ? 1 : Math.min(4, renderer.capabilities.getMaxAnisotropy?.() || 2);
+      const maxAniso =
+        isSoftwareGl || isCompactGpu ? 1 : Math.min(4, renderer.capabilities.getMaxAnisotropy?.() || 2);
 
       // Hero 3D Extruded Symbol & Number Assembly
       const { group: heroGroup, flashMat, flashTex } = createExtrudedSymbolGroup(
@@ -794,7 +825,8 @@ export function CardFx3D({
         depthWrite: false,
         side: THREE.DoubleSide,
       });
-      const haloMesh = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.06, 48, 1, 0, Math.PI * 1.65), haloMat);
+      const ringSegs = isCompactGpu ? 28 : 48;
+      const haloMesh = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.06, ringSegs, 1, 0, Math.PI * 1.65), haloMat);
       haloMesh.position.set(0, baseY, -0.22);
       scene.add(haloMesh);
 
@@ -807,7 +839,7 @@ export function CardFx3D({
         depthWrite: false,
         side: THREE.DoubleSide,
       });
-      const wave1Mesh = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.82, 48), wave1Mat);
+      const wave1Mesh = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.82, ringSegs), wave1Mat);
       wave1Mesh.position.set(0, baseY, 0.05);
       scene.add(wave1Mesh);
 
@@ -819,14 +851,15 @@ export function CardFx3D({
         depthWrite: false,
         side: THREE.DoubleSide,
       });
-      const wave2Mesh = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 48), wave2Mat);
+      const wave2Mesh = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, ringSegs), wave2Mat);
       wave2Mesh.position.set(0, baseY, -0.05);
       scene.add(wave2Mesh);
 
       // 3D Impact Spark Burst Particles tailored to the card's attack physics
       const cardId = event.cardId;
       const profile = getCardMotionProfile(cardId, event.isAttack);
-      const sparkCount = profile.mode === 'detonate' || profile.mode === 'storm' ? 56 : 42;
+      const isExplosive = profile.mode === 'detonate' || profile.mode === 'storm';
+      const sparkCount = isCompactGpu ? (isExplosive ? 28 : 22) : isExplosive ? 56 : 42;
       const sparkPositions = new Float32Array(sparkCount * 3);
       const sparkVel: Array<{ vx: number; vy: number; vz: number; sx: number; sy: number }> = [];
       for (let i = 0; i < sparkCount; i++) {

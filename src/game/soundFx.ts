@@ -494,7 +494,7 @@ export function formatSpokenCardPhrase(meta: SpeakCardMeta): string | null {
         phrase = 'Cube root';
         break;
       case 'fact': {
-        const match = desc.match(/^(\d+)!=(\d+)/);
+        const match = desc.match(/^(\d+)!\s*=\s*(\d+)/);
         phrase = match
           ? `${intToWords(Number(match[1]))} factorial equals ${match[2]}`
           : 'Factorial';
@@ -655,12 +655,15 @@ export function speakCardAction(enabled: boolean, meta: SpeakCardMeta): void {
    PROCEDURAL BGM SEQUENCER (Zero external files, distinct themes per game mode)
    - menu:standard: Calm mathematical lounge prep
    - menu:chaos: Brooding crimson pre-battle omen
+   - menu:blitz: Crisp 118 BPM F#m shot-clock prep
+   - menu:overdrive: 112 BPM Am synthwave warm-up
+   - menu:rift: 94 BPM Eb Lydian cosmic drift
    - battle:standard: Tactical mind-game & chess-clock duel
    - battle:chaos: High-stakes Phrygian strategy showdown (original Chaos BGM)
-   - battle:blitz: Urgent 142 BPM F#m staccato clockwork rush
-   - battle:overdrive: Driving 130 BPM Am synthwave chain-combo pulse
-   - battle:rift: Ethereal Eb Lydian harmonic shimmer (Complex Plane & Series Sprint)
-   - battle:overflow: Brooding high-stakes C#m tactical tension (Overflow Theorem)
+   - battle:blitz: Urgent 146 BPM F#m 16th-note staccato shot-clock sprint
+   - battle:overdrive: Driving 134 BPM Am synthwave chain-combo pulse
+   - battle:rift: Ethereal 116 BPM Eb Lydian harmonic shimmer (Complex Plane & Series Sprint)
+   - battle:overflow: 126 BPM G-minor / F#→G J-Core club-pop groove (Overflow Theorem)
    ============================================================================ */
 
 export type BgmMood = 'standard' | 'chaos' | 'blitz' | 'overdrive' | 'rift' | 'overflow';
@@ -703,11 +706,16 @@ interface BgmTrackDef {
   padStepMod?: number;
   padDurSec?: number;
   bassDurSec?: number;
+  bassVol?: number;
   ostDurSec?: number;
   ostVol?: number;
+  ostWave?: OscillatorType;
+  leadDurSec?: number;
+  leadVol?: number;
   bassWave: OscillatorType;
   leadWave: OscillatorType;
-  percMode: 'none' | 'pulse' | 'tactical' | 'storm';
+  percMode: 'none' | 'pulse' | 'tactical' | 'storm' | 'club' | 'blitz' | 'rift';
+  clubSynth?: boolean;
 }
 
 const LEGACY_CHAOS_BASS = [
@@ -719,10 +727,20 @@ const LEGACY_CHAOS_ARP = [
   349.23, 440.0, 587.33, 659.25, 523.25, 493.88, 392.0, 349.23,
 ];
 
-const TRACKS: Record<
-  'menu:standard' | 'menu:chaos' | 'battle:standard' | 'battle:chaos' | 'battle:blitz' | 'battle:overdrive' | 'battle:rift' | 'battle:overflow',
-  BgmTrackDef
-> = {
+type TrackKey =
+  | 'menu:standard'
+  | 'menu:chaos'
+  | 'menu:blitz'
+  | 'menu:overdrive'
+  | 'menu:rift'
+  | 'battle:standard'
+  | 'battle:chaos'
+  | 'battle:blitz'
+  | 'battle:overdrive'
+  | 'battle:rift'
+  | 'battle:overflow';
+
+const TRACKS: Record<TrackKey, BgmTrackDef> = {
   // 1. Outside game — Standard (86 BPM, warm contemplative Dm9 -> Bbmaj7 -> G6 -> Asus4)
   'menu:standard': {
     stepMs: 348,
@@ -781,6 +799,96 @@ const TRACKS: Record<
     percMode: 'pulse',
   },
 
+  // 2b. Outside game — Delta Blitz (118 BPM crisp F#m shot-clock prep)
+  'menu:blitz': {
+    stepMs: 254,
+    cutoffHz: 1800,
+    bass: [
+      185.0, 0, 185.0, 0, 277.18, 0, 185.0, 0,
+      146.83, 0, 146.83, 0, 220.0, 0, 146.83, 0,
+      123.47, 0, 123.47, 0, 185.0, 0, 123.47, 0,
+      138.59, 0, 138.59, 0, 207.65, 0, 185.0, 0,
+    ],
+    ostinato: [
+      369.99, 0, 554.37, 0, 440.0, 0, 554.37, 0,
+      293.66, 0, 440.0, 0, 369.99, 0, 440.0, 0,
+      246.94, 0, 369.99, 0, 293.66, 0, 369.99, 0,
+      277.18, 0, 415.3, 0, 493.88, 0, 415.3, 0,
+    ],
+    lead: [
+      0, 739.99, 0, 0, 659.25, 0, 554.37, 0,
+      0, 587.33, 0, 0, 554.37, 0, 440.0, 0,
+      0, 493.88, 0, 0, 587.33, 0, 659.25, 0,
+      0, 554.37, 0, 0, 659.25, 0, 830.61, 0,
+    ],
+    padRoots: [185.0, 146.83, 123.47, 138.59],
+    padThirdRatio: [1.1892, 1.2599, 1.1892, 1.2599],
+    ostDurSec: 0.14,
+    ostVol: 0.06,
+    bassWave: 'triangle',
+    leadWave: 'triangle',
+    percMode: 'tactical',
+  },
+
+  // 2c. Outside game — Chain Rule 2× / Overdrive (112 BPM Am synthwave warm-up)
+  'menu:overdrive': {
+    stepMs: 268,
+    cutoffHz: 1650,
+    bass: [
+      110.0, 0, 220.0, 0, 110.0, 0, 164.81, 0,
+      87.31, 0, 174.61, 0, 87.31, 0, 130.81, 0,
+      146.83, 0, 293.66, 0, 146.83, 0, 220.0, 0,
+      164.81, 0, 329.63, 0, 196.0, 0, 164.81, 0,
+    ],
+    ostinato: [
+      440.0, 0, 523.25, 0, 659.25, 0, 523.25, 0,
+      349.23, 0, 440.0, 0, 523.25, 0, 440.0, 0,
+      293.66, 0, 349.23, 0, 440.0, 0, 349.23, 0,
+      329.63, 0, 415.3, 0, 493.88, 0, 415.3, 0,
+    ],
+    lead: [
+      0, 0, 880.0, 0, 0, 659.25, 0, 523.25,
+      0, 0, 698.46, 0, 0, 523.25, 0, 440.0,
+      0, 0, 587.33, 0, 0, 659.25, 0, 783.99,
+      0, 0, 659.25, 0, 0, 830.61, 0, 0,
+    ],
+    padRoots: [110.0, 87.31, 146.83, 164.81],
+    padThirdRatio: [1.1892, 1.2599, 1.1892, 1.2599],
+    bassWave: 'sawtooth',
+    leadWave: 'triangle',
+    percMode: 'pulse',
+  },
+
+  // 2d. Outside game — Complex Plane (94 BPM cosmic Eb Lydian drift)
+  'menu:rift': {
+    stepMs: 319,
+    cutoffHz: 1550,
+    bass: [
+      155.56, 0, 0, 0, 233.08, 0, 0, 0,
+      130.81, 0, 0, 0, 196.0, 0, 0, 0,
+      103.83, 0, 0, 0, 155.56, 0, 0, 0,
+      116.54, 0, 0, 0, 174.61, 0, 0, 0,
+    ],
+    ostinato: [
+      311.13, 0, 466.16, 0, 587.33, 0, 466.16, 0,
+      261.63, 0, 392.0, 0, 587.33, 0, 392.0, 0,
+      207.65, 0, 311.13, 0, 466.16, 0, 311.13, 0,
+      233.08, 0, 349.23, 0, 523.25, 0, 349.23, 0,
+    ],
+    lead: [
+      0, 0, 622.25, 0, 0, 783.99, 0, 587.33,
+      0, 0, 587.33, 0, 0, 698.46, 0, 466.16,
+      0, 0, 466.16, 0, 0, 622.25, 0, 392.0,
+      0, 0, 523.25, 0, 0, 698.46, 0, 587.33,
+    ],
+    padRoots: [155.56, 130.81, 103.83, 116.54],
+    padThirdRatio: [1.2599, 1.1892, 1.2599, 1.3348],
+    ostVol: 0.06,
+    bassWave: 'sine',
+    leadWave: 'sine',
+    percMode: 'none',
+  },
+
   // 3. Inside game — Standard (120 BPM, analytical mind-game duel: Cm -> Ab -> Fm -> G)
   'battle:standard': {
     stepMs: 250,
@@ -829,76 +937,91 @@ const TRACKS: Record<
     percMode: 'none',
   },
 
-  // 5. Inside game — Delta Blitz (142 BPM crisp staccato clockwork rush in F#m -> D -> Bm -> C#7)
+  // 5. Inside game — Delta Blitz (146 BPM F#m staccato 16th-note shot-clock sprint)
   'battle:blitz': {
-    stepMs: 211,
-    cutoffHz: 2450,
+    stepMs: 103,
+    cutoffHz: 2950,
     bass: [
-      185.0, 0, 185.0, 220.0, 185.0, 0, 277.18, 0,
-      146.83, 0, 146.83, 185.0, 146.83, 0, 220.0, 0,
-      123.47, 0, 123.47, 146.83, 123.47, 0, 185.0, 0,
-      138.59, 0, 138.59, 185.0, 207.65, 0, 246.94, 0,
+      185.0, 0, 185.0, 0, 369.99, 0, 185.0, 220.0, 185.0, 0, 277.18, 0, 369.99, 0, 220.0, 0,
+      146.83, 0, 146.83, 0, 293.66, 0, 146.83, 185.0, 146.83, 0, 220.0, 0, 293.66, 0, 185.0, 0,
+      123.47, 0, 123.47, 0, 246.94, 0, 123.47, 146.83, 123.47, 0, 185.0, 0, 246.94, 0, 164.81, 0,
+      138.59, 0, 138.59, 0, 277.18, 0, 185.0, 0, 207.65, 0, 246.94, 0, 277.18, 0, 329.63, 0,
     ],
     ostinato: [
-      369.99, 554.37, 440.0, 554.37, 369.99, 554.37, 659.25, 554.37,
-      293.66, 440.0, 369.99, 440.0, 293.66, 440.0, 554.37, 440.0,
-      246.94, 369.99, 293.66, 369.99, 246.94, 369.99, 440.0, 369.99,
-      277.18, 415.3, 329.63, 415.3, 493.88, 415.3, 329.63, 277.18,
+      369.99, 554.37, 440.0, 554.37, 369.99, 554.37, 659.25, 554.37, 369.99, 554.37, 440.0, 554.37, 739.99, 554.37, 440.0, 554.37,
+      293.66, 440.0, 369.99, 440.0, 293.66, 440.0, 554.37, 440.0, 293.66, 440.0, 369.99, 440.0, 587.33, 440.0, 369.99, 440.0,
+      246.94, 369.99, 293.66, 369.99, 246.94, 369.99, 440.0, 369.99, 246.94, 369.99, 293.66, 369.99, 493.88, 369.99, 293.66, 369.99,
+      277.18, 415.3, 329.63, 415.3, 493.88, 415.3, 329.63, 415.3, 554.37, 415.3, 493.88, 415.3, 622.25, 554.37, 415.3, 277.18,
     ],
     lead: [
-      739.99, 0, 659.25, 0, 554.37, 0, 440.0, 554.37,
-      587.33, 0, 554.37, 0, 440.0, 0, 369.99, 0,
-      493.88, 0, 554.37, 0, 587.33, 0, 659.25, 0,
-      554.37, 0, 622.25, 0, 659.25, 0, 830.61, 0,
+      739.99, 0, 0, 659.25, 0, 554.37, 0, 440.0, 554.37, 0, 739.99, 0, 880.0, 0, 739.99, 0,
+      587.33, 0, 0, 554.37, 0, 440.0, 0, 369.99, 440.0, 0, 587.33, 0, 739.99, 0, 587.33, 0,
+      493.88, 0, 554.37, 0, 587.33, 0, 659.25, 0, 739.99, 0, 659.25, 0, 587.33, 0, 493.88, 0,
+      554.37, 0, 622.25, 0, 659.25, 0, 739.99, 0, 830.61, 0, 739.99, 0, 659.25, 830.61, 0,
     ],
     padRoots: [185.0, 146.83, 123.47, 138.59],
     padThirdRatio: [1.1892, 1.2599, 1.1892, 1.2599],
-    bassDurSec: 0.16,
-    ostDurSec: 0.14,
-    ostVol: 0.08,
-    bassWave: 'triangle',
-    leadWave: 'triangle',
-    percMode: 'tactical',
+    padStepMod: 16,
+    padDurSec: 1.2,
+    bassDurSec: 0.1,
+    bassVol: 0.15,
+    ostDurSec: 0.085,
+    ostVol: 0.068,
+    ostWave: 'triangle',
+    leadDurSec: 0.12,
+    leadVol: 0.06,
+    bassWave: 'sawtooth',
+    leadWave: 'square',
+    percMode: 'blitz',
   },
 
-  // 6. Inside game — Chain Rule 2× / Overdrive (130 BPM driving Am -> F -> Dm -> E combo synth)
+  // 6. Inside game — Chain Rule 2× / Overdrive (134 BPM driving Am synthwave chain-combo pulse)
   'battle:overdrive': {
-    stepMs: 230,
-    cutoffHz: 2400,
+    stepMs: 112,
+    cutoffHz: 2800,
     bass: [
-      110.0, 220.0, 110.0, 220.0, 110.0, 220.0, 130.81, 220.0,
-      87.31, 174.61, 87.31, 174.61, 87.31, 174.61, 110.0, 174.61,
-      146.83, 293.66, 146.83, 293.66, 146.83, 293.66, 164.81, 293.66,
-      164.81, 329.63, 164.81, 329.63, 196.0, 246.94, 207.65, 164.81,
+      110.0, 0, 220.0, 0, 110.0, 0, 220.0, 110.0, 0, 220.0, 130.81, 0, 220.0, 0, 164.81, 0,
+      87.31, 0, 174.61, 0, 87.31, 0, 174.61, 87.31, 0, 174.61, 110.0, 0, 174.61, 0, 130.81, 0,
+      146.83, 0, 293.66, 0, 146.83, 0, 293.66, 146.83, 0, 293.66, 164.81, 0, 293.66, 0, 220.0, 0,
+      164.81, 0, 329.63, 0, 164.81, 0, 329.63, 0, 196.0, 0, 246.94, 0, 207.65, 0, 164.81, 0,
     ],
     ostinato: [
-      440.0, 523.25, 659.25, 880.0, 659.25, 523.25, 440.0, 659.25,
-      349.23, 440.0, 523.25, 698.46, 523.25, 440.0, 349.23, 523.25,
-      293.66, 349.23, 440.0, 587.33, 440.0, 349.23, 293.66, 440.0,
-      329.63, 415.3, 493.88, 659.25, 493.88, 415.3, 329.63, 493.88,
+      440.0, 523.25, 659.25, 880.0, 659.25, 523.25, 440.0, 659.25, 440.0, 523.25, 659.25, 880.0, 659.25, 523.25, 440.0, 659.25,
+      349.23, 440.0, 523.25, 698.46, 523.25, 440.0, 349.23, 523.25, 349.23, 440.0, 523.25, 698.46, 523.25, 440.0, 349.23, 523.25,
+      293.66, 349.23, 440.0, 587.33, 440.0, 349.23, 293.66, 440.0, 293.66, 349.23, 440.0, 587.33, 440.0, 349.23, 293.66, 440.0,
+      329.63, 415.3, 493.88, 659.25, 493.88, 415.3, 329.63, 493.88, 329.63, 415.3, 493.88, 659.25, 830.61, 659.25, 493.88, 415.3,
     ],
     lead: [
-      880.0, 0, 783.99, 659.25, 0, 523.25, 659.25, 0,
-      698.46, 0, 659.25, 523.25, 0, 440.0, 523.25, 0,
-      587.33, 0, 659.25, 783.99, 0, 659.25, 587.33, 0,
-      659.25, 0, 830.61, 0, 987.77, 830.61, 659.25, 0,
+      880.0, 0, 0, 783.99, 659.25, 0, 523.25, 0, 659.25, 0, 880.0, 0, 783.99, 0, 659.25, 0,
+      698.46, 0, 0, 659.25, 523.25, 0, 440.0, 0, 523.25, 0, 698.46, 0, 659.25, 0, 523.25, 0,
+      587.33, 0, 659.25, 0, 783.99, 0, 659.25, 0, 587.33, 0, 659.25, 0, 783.99, 0, 880.0, 0,
+      659.25, 0, 830.61, 0, 987.77, 0, 830.61, 0, 659.25, 0, 830.61, 987.77, 1046.5, 0, 830.61, 0,
     ],
     padRoots: [110.0, 87.31, 146.83, 164.81],
     padThirdRatio: [1.1892, 1.2599, 1.1892, 1.2599],
+    padStepMod: 16,
+    padDurSec: 1.35,
+    bassDurSec: 0.11,
+    bassVol: 0.16,
+    ostDurSec: 0.09,
+    ostVol: 0.065,
+    ostWave: 'sawtooth',
+    leadDurSec: 0.14,
+    leadVol: 0.072,
     bassWave: 'sawtooth',
     leadWave: 'triangle',
     percMode: 'storm',
   },
 
-  // 7. Inside game — Complex Plane & Series Sprint (114 BPM cosmic Eb Lydian shimmer)
+  // 7. Inside game — Complex Plane & Series Sprint (116 BPM cosmic Eb Lydian harmonic shimmer)
   'battle:rift': {
-    stepMs: 263,
-    cutoffHz: 2100,
+    stepMs: 258,
+    cutoffHz: 2350,
     bass: [
-      155.56, 0, 0, 155.56, 233.08, 0, 196.0, 0,
-      130.81, 0, 0, 130.81, 196.0, 0, 155.56, 0,
-      103.83, 0, 0, 103.83, 155.56, 0, 130.81, 0,
-      116.54, 0, 0, 116.54, 174.61, 0, 146.83, 0,
+      155.56, 0, 233.08, 155.56, 0, 233.08, 196.0, 0,
+      130.81, 0, 196.0, 130.81, 0, 196.0, 155.56, 0,
+      103.83, 0, 155.56, 103.83, 0, 155.56, 130.81, 0,
+      116.54, 0, 174.61, 116.54, 0, 174.61, 146.83, 0,
     ],
     ostinato: [
       311.13, 466.16, 622.25, 587.33, 466.16, 392.0, 587.33, 466.16,
@@ -907,56 +1030,73 @@ const TRACKS: Record<
       233.08, 349.23, 523.25, 466.16, 349.23, 293.66, 466.16, 349.23,
     ],
     lead: [
-      0, 622.25, 0, 783.99, 698.46, 0, 587.33, 0,
-      0, 587.33, 0, 698.46, 622.25, 0, 466.16, 0,
-      0, 466.16, 0, 622.25, 587.33, 0, 392.0, 0,
-      0, 523.25, 0, 698.46, 587.33, 0, 466.16, 0,
+      0, 622.25, 0, 783.99, 698.46, 0, 587.33, 932.33,
+      0, 587.33, 0, 698.46, 622.25, 0, 466.16, 783.99,
+      0, 466.16, 0, 622.25, 587.33, 0, 392.0, 698.46,
+      0, 523.25, 0, 698.46, 587.33, 0, 466.16, 783.99,
     ],
     padRoots: [155.56, 130.81, 103.83, 116.54],
     padThirdRatio: [1.2599, 1.1892, 1.2599, 1.3348],
-    ostVol: 0.068,
+    ostVol: 0.075,
+    ostWave: 'triangle',
+    leadVol: 0.082,
     bassWave: 'sine',
     leadWave: 'sine',
-    percMode: 'pulse',
+    percMode: 'rift',
   },
 
-  // 8. Inside game — Overflow Theorem (108 BPM high-stakes C#m tension waltz/duel)
+  // 8. Inside game — Overflow Theorem (126 BPM F# -> G -> Gm -> G Aiobahn/DEMON'S SHOT club-pop bounce)
   'battle:overflow': {
-    stepMs: 277,
-    cutoffHz: 1750,
+    stepMs: 119,
+    cutoffHz: 4200,
+    clubSynth: true,
+    // Offbeat future-bounce bass: F# -> G -> Gm -> G/F# turnaround
     bass: [
-      138.59, 0, 138.59, 0, 207.65, 0, 138.59, 0,
-      110.0, 0, 110.0, 0, 164.81, 0, 110.0, 0,
-      92.5, 0, 92.5, 0, 138.59, 0, 92.5, 0,
-      103.83, 0, 103.83, 0, 155.56, 0, 130.81, 0,
+      185.0, 0, 369.99, 185.0, 0, 0, 369.99, 0, 185.0, 0, 369.99, 185.0, 0, 0, 369.99, 185.0,
+      196.0, 0, 392.0, 196.0, 0, 0, 392.0, 0, 196.0, 0, 392.0, 196.0, 0, 0, 392.0, 196.0,
+      196.0, 0, 392.0, 196.0, 0, 0, 466.16, 0, 196.0, 0, 392.0, 196.0, 0, 0, 349.23, 0,
+      196.0, 0, 392.0, 196.0, 0, 0, 392.0, 0, 185.0, 0, 369.99, 185.0, 0, 369.99, 185.0, 0,
     ],
+    // Rhythmic supersaw chord stabs (root frequency; clubSynth expands into full triad!)
     ostinato: [
-      277.18, 329.63, 415.3, 554.37, 415.3, 329.63, 277.18, 415.3,
-      220.0, 277.18, 329.63, 440.0, 329.63, 277.18, 220.0, 329.63,
-      185.0, 220.0, 277.18, 369.99, 277.18, 220.0, 185.0, 277.18,
-      207.65, 261.63, 311.13, 415.3, 311.13, 261.63, 246.94, 207.65,
+      369.99, 0, 0, 369.99, 0, 0, 369.99, 0, 0, 0, 369.99, 0, 369.99, 0, 369.99, 0,
+      392.0, 0, 0, 392.0, 0, 0, 392.0, 0, 0, 0, 392.0, 0, 392.0, 0, 392.0, 0,
+      392.01, 0, 0, 392.01, 0, 0, 392.01, 0, 0, 0, 392.01, 0, 392.01, 0, 392.01, 0,
+      392.0, 0, 0, 392.0, 0, 0, 392.0, 0, 369.99, 0, 369.99, 0, 369.99, 0, 369.99, 0,
     ],
+    // Catchy syncopated DEMON'S SHOT-style synth lead over F# -> G -> Gm -> G
     lead: [
-      554.37, 0, 659.25, 0, 622.25, 0, 554.37, 493.88,
-      440.0, 0, 554.37, 0, 493.88, 0, 440.0, 0,
-      369.99, 0, 440.0, 0, 493.88, 0, 554.37, 0,
-      415.3, 0, 523.25, 0, 622.25, 0, 415.3, 0,
+      554.37, 0, 554.37, 466.16, 0, 369.99, 466.16, 554.37, 0, 739.99, 0, 554.37, 466.16, 0, 554.37, 0,
+      587.33, 0, 587.33, 493.88, 0, 392.0, 493.88, 587.33, 0, 783.99, 0, 587.33, 493.88, 0, 587.33, 0,
+      587.33, 0, 587.33, 466.16, 0, 392.0, 466.16, 587.33, 0, 783.99, 0, 698.46, 587.33, 0, 466.16, 0,
+      493.88, 0, 587.33, 783.99, 0, 739.99, 587.33, 0, 739.99, 739.99, 0, 698.46, 739.99, 0, 783.99, 0,
     ],
-    padRoots: [138.59, 110.0, 92.5, 103.83],
-    padThirdRatio: [1.1892, 1.2599, 1.1892, 1.2599],
-    bassWave: 'triangle',
-    leadWave: 'triangle',
-    percMode: 'pulse',
+    padRoots: [185.0, 196.0, 196.0, 196.0],
+    padThirdRatio: [1.2599, 1.2599, 1.1892, 1.2599],
+    padStepMod: 16,
+    padDurSec: 1.35,
+    bassDurSec: 0.12,
+    bassVol: 0.19,
+    ostDurSec: 0.14,
+    ostVol: 0.055,
+    ostWave: 'sawtooth',
+    leadDurSec: 0.16,
+    leadVol: 0.085,
+    bassWave: 'sawtooth',
+    leadWave: 'sawtooth',
+    percMode: 'club',
   },
 };
 
 function resolveBgmTrack(scene: BgmScene, mood: BgmMood): BgmTrackDef {
   if (scene === 'menu') {
-    return mood === 'chaos' || mood === 'overflow'
-      ? TRACKS['menu:chaos']
-      : TRACKS['menu:standard'];
+    const menuKey = `menu:${mood}` as TrackKey;
+    if (menuKey in TRACKS) {
+      return TRACKS[menuKey];
+    }
+    return mood === 'overflow' ? TRACKS['menu:chaos'] : TRACKS['menu:standard'];
   }
-  const key = `battle:${mood}` as keyof typeof TRACKS;
+  const key = `battle:${mood}` as TrackKey;
   return TRACKS[key] ?? TRACKS['battle:standard'];
 }
 
@@ -1078,6 +1218,64 @@ function scheduleNoiseTick(
   src.stop(t0 + duration + 0.015);
 }
 
+function scheduleClubPluck(
+  ctx: AudioContext,
+  dest: AudioNode,
+  freq: number,
+  duration: number,
+  peakVol: number,
+  detuneCents = 8
+): void {
+  const t0 = ctx.currentTime + 0.02;
+  const flt = ctx.createBiquadFilter();
+  flt.type = 'lowpass';
+  flt.frequency.setValueAtTime(Math.min(7200, freq * 6.5), t0);
+  flt.frequency.exponentialRampToValueAtTime(Math.max(550, freq * 1.8), t0 + duration);
+  flt.Q.value = 1.6;
+
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, t0);
+  env.gain.linearRampToValueAtTime(peakVol, t0 + 0.008);
+  env.gain.exponentialRampToValueAtTime(0.0005, t0 + duration);
+  flt.connect(env);
+  env.connect(dest);
+
+  [-detuneCents, detuneCents].forEach((det, i) => {
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, t0);
+    osc.detune.setValueAtTime(det, t0);
+    osc.connect(flt);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        if (i === 0) {
+          flt.disconnect();
+          env.disconnect();
+        }
+      } catch {
+        // Ignore
+      }
+    };
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.03);
+  });
+}
+
+function scheduleClubChordStab(
+  ctx: AudioContext,
+  dest: AudioNode,
+  rootFreq: number,
+  isMinor: boolean,
+  duration: number,
+  peakVol: number
+): void {
+  const ratios = isMinor ? [1, 1.1892, 1.4983] : [1, 1.2599, 1.4983];
+  for (const r of ratios) {
+    scheduleClubPluck(ctx, dest, rootFreq * r, duration, peakVol * 0.48, 7);
+  }
+}
+
 function tickBgmStep(): void {
   if (!bgm.active) return;
   if (typeof document !== 'undefined' && document.hidden) return;
@@ -1088,7 +1286,8 @@ function tickBgmStep(): void {
     const track = resolveBgmTrack(bgm.scene, bgm.mood);
     filter.frequency.setTargetAtTime(track.cutoffHz, sharedCtx.currentTime, 0.16);
 
-    const idx = bgm.step % 32;
+    const len = track.bass.length;
+    const idx = bgm.step % len;
     const barIdx = Math.floor((bgm.step % 64) / 16) % 4;
     const bassFreq = track.bass[idx];
     const ostFreq = track.ostinato[idx];
@@ -1097,44 +1296,72 @@ function tickBgmStep(): void {
     const isChaos = bgm.mood === 'chaos';
 
     if (bassFreq > 0) {
-      scheduleBgmNote(
-        sharedCtx,
-        filter,
-        bassFreq * 0.5,
-        track.bassDurSec ?? (isBattle ? 0.22 : 0.42),
-        track.bassWave,
-        isChaos ? 0.14 : 0.16,
-        0.012
-      );
+      if (track.clubSynth) {
+        scheduleBgmNote(sharedCtx, filter, bassFreq * 0.5, 0.13, 'sine', 0.21, 0.006);
+        scheduleClubPluck(sharedCtx, filter, bassFreq * 0.5, 0.11, 0.11, 5);
+      } else {
+        scheduleBgmNote(
+          sharedCtx,
+          filter,
+          bassFreq * 0.5,
+          track.bassDurSec ?? (isBattle ? 0.22 : 0.42),
+          track.bassWave,
+          track.bassVol ?? (isChaos ? 0.14 : 0.16),
+          0.012
+        );
+      }
     }
 
     if (ostFreq > 0) {
-      scheduleBgmNote(
-        sharedCtx,
-        filter,
-        ostFreq,
-        track.ostDurSec ?? (isBattle ? 0.16 : 0.42),
-        isBattle ? 'triangle' : 'sine',
-        track.ostVol ?? (isBattle ? 0.072 : 0.075),
-        0.01
-      );
+      if (track.clubSynth) {
+        const isMinorStab = Math.abs(ostFreq - 392.01) < 0.005;
+        scheduleClubChordStab(
+          sharedCtx,
+          filter,
+          ostFreq,
+          isMinorStab,
+          track.ostDurSec ?? 0.14,
+          track.ostVol ?? 0.055
+        );
+      } else {
+        scheduleBgmNote(
+          sharedCtx,
+          filter,
+          ostFreq,
+          track.ostDurSec ?? (isBattle ? 0.16 : 0.42),
+          track.ostWave ?? (isBattle ? 'triangle' : 'sine'),
+          track.ostVol ?? (isBattle ? 0.072 : 0.075),
+          0.01
+        );
+      }
     }
 
     if (leadFreq > 0) {
-      scheduleBgmNote(
-        sharedCtx,
-        filter,
-        leadFreq,
-        isBattle ? 0.28 : 0.55,
-        track.leadWave,
-        isBattle ? 0.088 : 0.072,
-        0.02
-      );
+      if (track.clubSynth) {
+        scheduleClubPluck(
+          sharedCtx,
+          filter,
+          leadFreq,
+          track.leadDurSec ?? 0.16,
+          track.leadVol ?? 0.085,
+          9
+        );
+      } else {
+        scheduleBgmNote(
+          sharedCtx,
+          filter,
+          leadFreq,
+          track.leadDurSec ?? (isBattle ? 0.28 : 0.55),
+          track.leadWave,
+          track.leadVol ?? (isBattle ? 0.088 : 0.072),
+          0.014
+        );
+      }
     }
 
     const padStepMod = track.padStepMod ?? 8;
     if (idx % padStepMod === 0) {
-      const rootIdx = padStepMod === 4 ? barIdx : Math.floor(idx / 8) % 4;
+      const rootIdx = padStepMod === 4 ? barIdx : Math.floor(idx / padStepMod) % track.padRoots.length;
       const root = track.padRoots[rootIdx];
       const thirdRatio = track.padThirdRatio[rootIdx];
       const padDur = track.padDurSec ?? (track.stepMs * 7.5) / 1000;
@@ -1149,7 +1376,7 @@ function tickBgmStep(): void {
       }
     }
 
-    // Subtle tactical/storm percussion cues
+    // Subtle tactical/storm/club percussion cues
     if (track.percMode === 'pulse' && idx % 4 === 0) {
       scheduleSoftKick(sharedCtx, filter, 0.12);
     } else if (track.percMode === 'tactical') {
@@ -1163,13 +1390,54 @@ function tickBgmStep(): void {
         scheduleNoiseTick(sharedCtx, filter, 'highpass', 4800, 0.025, 0.032);
       }
     } else if (track.percMode === 'storm') {
-      if (idx % 4 === 0 || idx % 8 === 6) {
+      const stepInBar = idx % 16;
+      if (len >= 64) {
+        if (stepInBar % 4 === 0 || stepInBar === 14) {
+          scheduleSoftKick(sharedCtx, filter, 0.18);
+        }
+        if (stepInBar === 4 || stepInBar === 12) {
+          scheduleNoiseTick(sharedCtx, filter, 'bandpass', 1550, 0.055, 0.082);
+        } else if (stepInBar % 2 === 0) {
+          scheduleNoiseTick(sharedCtx, filter, 'highpass', 4600, 0.03, 0.042);
+        }
+      } else {
+        if (idx % 4 === 0 || idx % 8 === 6) {
+          scheduleSoftKick(sharedCtx, filter, 0.17);
+        }
+        if (idx % 4 === 2) {
+          scheduleNoiseTick(sharedCtx, filter, 'bandpass', 1550, 0.055, 0.078);
+        } else {
+          scheduleNoiseTick(sharedCtx, filter, 'highpass', 4600, 0.03, 0.042);
+        }
+      }
+    } else if (track.percMode === 'blitz') {
+      const stepInBar = idx % 16;
+      if (stepInBar % 4 === 0) {
         scheduleSoftKick(sharedCtx, filter, 0.17);
       }
-      if (idx % 4 === 2) {
-        scheduleNoiseTick(sharedCtx, filter, 'bandpass', 1550, 0.055, 0.078);
+      if (stepInBar === 4 || stepInBar === 12) {
+        scheduleNoiseTick(sharedCtx, filter, 'bandpass', 2100, 0.04, 0.07);
       } else {
-        scheduleNoiseTick(sharedCtx, filter, 'highpass', 4600, 0.03, 0.042);
+        scheduleNoiseTick(sharedCtx, filter, 'highpass', stepInBar % 2 === 1 ? 6400 : 4800, 0.018, 0.03);
+      }
+    } else if (track.percMode === 'rift') {
+      if (idx % 8 === 0) {
+        scheduleSoftKick(sharedCtx, filter, 0.12);
+      }
+      if (idx % 4 === 2 || idx % 8 === 5) {
+        scheduleNoiseTick(sharedCtx, filter, 'highpass', 5800, 0.035, 0.03);
+      }
+    } else if (track.percMode === 'club') {
+      const stepInBar = idx % 16;
+      if (stepInBar % 4 === 0 || idx === 62) {
+        scheduleSoftKick(sharedCtx, filter, 0.2);
+      }
+      if (stepInBar === 4 || stepInBar === 12) {
+        scheduleNoiseTick(sharedCtx, filter, 'bandpass', 1850, 0.06, 0.095);
+      } else if (stepInBar % 4 === 2) {
+        scheduleNoiseTick(sharedCtx, filter, 'highpass', 5200, 0.045, 0.052);
+      } else if (stepInBar % 2 === 1) {
+        scheduleNoiseTick(sharedCtx, filter, 'highpass', 7200, 0.018, 0.024);
       }
     }
 

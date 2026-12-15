@@ -1,11 +1,21 @@
-import React, { Suspense } from 'react';
+import React, { Component, Suspense, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { CARD_META, CardInstance, CardType } from '../game/cards';
 
 const LazyCardFx3D = React.lazy(() => import('./CardFx3D'));
 
+class Fx3DErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
+
 export function preloadCardFx3D(): void {
-  void import('./CardFx3D');
+  void import('./CardFx3D').catch(() => {});
 }
 
 export const CARD_EFFECT_DURATION_MS = 4500;
@@ -304,8 +314,8 @@ export const DuelCard = React.memo(
       }}
       className={`group relative overflow-hidden flex flex-col justify-between text-center select-none rounded-xl bg-gradient-to-b ${theme.cardBgClass} border-2 transition-[transform,border-color,box-shadow] duration-150 ease-out shrink-0 ${
         compact
-          ? 'w-[70px] sm:w-[76px] h-[98px] sm:h-[106px] p-1.5 pointer-events-none border-white/25'
-          : 'snap-start w-[104px] sm:w-[122px] lg:w-[134px] min-h-[146px] sm:min-h-[164px] lg:min-h-[176px] p-2 sm:p-2.5 shadow-[0_8px_20px_rgba(0,0,0,0.45)] active:scale-[0.95]'
+          ? 'w-[62px] sm:w-[74px] h-[86px] sm:h-[102px] p-1 sm:p-1.5 pointer-events-none border-white/25'
+          : 'snap-start w-[88px] sm:w-[108px] md:w-[116px] lg:w-[128px] min-h-[120px] sm:min-h-[144px] md:min-h-[154px] lg:min-h-[170px] p-1.5 sm:p-2.5 shadow-[0_8px_20px_rgba(0,0,0,0.45)] active:scale-[0.95]'
       } ${
         isSelected
           ? m.type === 'chaos'
@@ -313,10 +323,10 @@ export const DuelCard = React.memo(
             : '-translate-y-2.5 sm:-translate-y-3 border-amber-400 ring-3 sm:ring-4 ring-amber-400/50 shadow-[0_18px_32px_rgba(245,158,11,0.48)]'
           : selectable
           ? m.type === 'chaos'
-            ? 'border-red-500/70 hover:-translate-y-1.5 hover:shadow-[0_14px_26px_rgba(239,68,68,0.34)] cursor-pointer'
+            ? 'border-red-500/70 [@media(hover:hover)]:hover:-translate-y-1.5 [@media(hover:hover)]:hover:shadow-[0_14px_26px_rgba(239,68,68,0.34)] cursor-pointer'
             : theme.isDark
-            ? 'border-white/30 hover:border-amber-300/75 hover:-translate-y-1.5 hover:shadow-xl cursor-pointer'
-            : 'border-amber-900/35 hover:border-amber-600/70 hover:-translate-y-1.5 hover:shadow-xl cursor-pointer'
+            ? 'border-white/30 [@media(hover:hover)]:hover:border-amber-300/75 [@media(hover:hover)]:hover:-translate-y-1.5 [@media(hover:hover)]:hover:shadow-xl cursor-pointer'
+            : 'border-amber-900/35 [@media(hover:hover)]:hover:border-amber-600/70 [@media(hover:hover)]:hover:-translate-y-1.5 [@media(hover:hover)]:hover:shadow-xl cursor-pointer'
           : 'border-slate-900/25 opacity-95'
       }`}
     >
@@ -361,7 +371,7 @@ export const DuelCard = React.memo(
           } to-transparent transition-transform duration-500 ${
             isSelected
               ? 'translate-x-0 opacity-75'
-              : '-translate-x-full group-hover:translate-x-full opacity-0 group-hover:opacity-70'
+              : '-translate-x-full [@media(hover:hover)]:group-hover:translate-x-full opacity-0 [@media(hover:hover)]:group-hover:opacity-70'
           }`}
         />
       )}
@@ -379,26 +389,26 @@ export const DuelCard = React.memo(
       </div>
 
       {/* Center Medallion & Symbol */}
-      <div className="relative z-10 flex items-center justify-center my-1">
+      <div className="relative z-10 flex items-center justify-center my-0.5 sm:my-1">
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute rounded-full border ${theme.medallionClass} ${
-            compact ? 'w-10 h-10' : 'w-14 h-14 sm:w-16 sm:h-16 lg:w-[74px] lg:h-[74px]'
+            compact ? 'w-9 h-9 sm:w-10 sm:h-10' : 'w-11 h-11 sm:w-14 sm:h-14 lg:w-[70px] lg:h-[70px]'
           }`}
         />
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute rounded-full border border-dashed opacity-35 ${theme.frameClass} ${
-            compact ? 'w-8 h-8' : 'w-11 h-11 sm:w-[52px] sm:h-[52px] lg:w-[58px] lg:h-[58px]'
+            compact ? 'w-7 h-7 sm:w-8 sm:h-8' : 'w-9 h-9 sm:w-11 sm:h-11 lg:w-[56px] lg:h-[56px]'
           }`}
         />
         <div
           className={`relative font-mono-num font-extrabold leading-none ${theme.symbolClass} ${
             compact
-              ? 'text-xl sm:text-2xl'
+              ? 'text-lg sm:text-2xl'
               : m.sym.length >= 3
-              ? 'text-[1.5rem] sm:text-[1.85rem] lg:text-[2.05rem]'
-              : 'text-[2.25rem] sm:text-[2.65rem] lg:text-[2.95rem]'
+              ? 'text-[1.35rem] sm:text-[1.7rem] lg:text-[2rem]'
+              : 'text-[1.95rem] sm:text-[2.4rem] lg:text-[2.8rem]'
           }`}
         >
           {m.sym}
@@ -407,11 +417,11 @@ export const DuelCard = React.memo(
 
       {/* Footer Name & Hint */}
       <div className="relative z-10 pt-0.5">
-        <div className={`font-display font-bold leading-tight truncate ${theme.nameTextClass} ${compact ? 'text-[9.5px]' : 'text-[11px] sm:text-[12.5px] lg:text-[13px]'}`}>
+        <div className={`font-display font-bold leading-tight truncate ${theme.nameTextClass} ${compact ? 'text-[9px] sm:text-[9.5px]' : 'text-[10.5px] sm:text-[12px] lg:text-[13px]'}`}>
           {m.name}
         </div>
         {!compact && (
-          <div className={`text-[9.5px] sm:text-[10.5px] lg:text-[11px] leading-tight mt-0.5 line-clamp-2 ${theme.hintTextClass}`}>
+          <div className={`text-[9px] sm:text-[10px] lg:text-[11px] leading-tight mt-0.5 line-clamp-2 ${theme.hintTextClass}`}>
             {m.hint}
           </div>
         )}
@@ -1513,16 +1523,18 @@ function renderTargetEffectArtwork(
           className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border-2 z-15"
         />
       )}
-      <Suspense fallback={null}>
-        <LazyCardFx3D
-          event={event}
-          accent={palette.primary}
-          secondary={palette.secondary}
-          durationSec={dur}
-          reducedMotion={reducedMotion}
-          lite3d={lite3d}
-        />
-      </Suspense>
+      <Fx3DErrorBoundary>
+        <Suspense fallback={null}>
+          <LazyCardFx3D
+            event={event}
+            accent={palette.primary}
+            secondary={palette.secondary}
+            durationSec={dur}
+            reducedMotion={reducedMotion}
+            lite3d={lite3d}
+          />
+        </Suspense>
+      </Fx3DErrorBoundary>
       {CARD_META[event.cardId] && (
         <div
           style={{ borderColor: `${palette.primary}66` }}
@@ -1567,9 +1579,9 @@ export function CardActivationOverlay({
 
   const alignmentClass =
     placement === 'top'
-      ? 'items-start pt-14 sm:pt-16'
+      ? 'items-start pt-[calc(3.75rem+env(safe-area-inset-top))] sm:pt-[calc(4.25rem+env(safe-area-inset-top))]'
       : placement === 'bottom'
-      ? 'items-end pb-3 sm:pb-4'
+      ? 'items-end pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))]'
       : 'items-center';
 
   return (
@@ -1738,7 +1750,7 @@ export function CardActivationOverlay({
                   )}
                   {onDismiss && (
                     <div className="text-[10px] text-slate-300/75 font-medium">
-                      Click to skip
+                      Tap to skip
                     </div>
                   )}
                 </div>
