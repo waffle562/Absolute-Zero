@@ -5,13 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b2e23" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>| Zero | — Mathematical Card Game (Offline Edition)</title>
+  <title>| Zero | — Mathematical Card Game (Offline Standard Edition)</title>
   <style>
     :root {
       --bg-felt: #0b2e23;
       --bg-felt-light: #144d3a;
-      --bg-chaos: #16040a;
-      --bg-chaos-light: #4a0a1d;
       --card-paper: #faf9f5;
       --card-ink: #111827;
       --card-muted: #4b5563;
@@ -32,14 +30,10 @@
       min-height: 100dvh;
       font-family: var(--font-sans);
       color: var(--text-light);
-      background: radial-gradient(ellipse at 50% 25%, var(--bg-felt-light) 0%, var(--bg-felt) 65%, #051610 100%);
+      background: radial-gradient(ellipse at 50% 20%, var(--bg-felt-light) 0%, var(--bg-felt) 65%, #051610 100%);
       display: flex;
       flex-direction: column;
       -webkit-tap-highlight-color: transparent;
-    }
-
-    body.chaos-theme {
-      background: radial-gradient(ellipse at 50% 25%, var(--bg-chaos-light) 0%, var(--bg-chaos) 65%, #0c0205 100%);
     }
 
     button {
@@ -62,26 +56,25 @@
       z-index: 30;
       background: rgba(6, 24, 18, 0.94);
       border-bottom: 1px solid var(--border-hairline);
-      padding: 10px 18px;
+      padding: 6px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
-    body.chaos-theme .topbar { background: rgba(23, 4, 10, 0.94); border-bottom-color: rgba(248, 113, 113, 0.25); }
 
-    .brand { font-family: var(--font-display); font-size: 1.25rem; font-weight: 800; white-space: nowrap; }
-    .meta-strip { font-size: 0.84rem; color: var(--text-dim); flex: 1; min-width: 140px; }
-    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand { font-family: var(--font-display); font-size: 1.1rem; font-weight: 800; white-space: nowrap; }
+    .meta-strip { font-size: 0.78rem; color: var(--text-dim); flex: 1; min-width: 140px; }
+    .topbar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
     .btn-ghost {
       background: rgba(255, 255, 255, 0.08);
       color: var(--text-light);
-      padding: 8px 13px;
-      min-height: 40px;
-      border-radius: 9px;
-      font-size: 0.82rem;
+      padding: 6px 11px;
+      min-height: 34px;
+      border-radius: 8px;
+      font-size: 0.78rem;
       font-weight: 600;
       border: 1px solid var(--border-hairline);
       white-space: nowrap;
@@ -91,53 +84,80 @@
     .btn-primary {
       background: var(--accent-gold);
       color: #111827;
-      padding: 11px 22px;
-      min-height: 44px;
-      border-radius: 10px;
-      font-size: 0.95rem;
+      padding: 9px 18px;
+      min-height: 40px;
+      border-radius: 9px;
+      font-size: 0.88rem;
       font-weight: 800;
       white-space: nowrap;
     }
     .btn-primary:hover:not(:disabled) { background: #fbbf24; transform: translateY(-1px); }
 
-    .start-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px 14px; }
+    /* Compact Start Screen */
+    .start-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 14px 12px; }
     .start-panel {
       width: 100%;
-      max-width: 820px;
-      background: rgba(8, 32, 24, 0.88);
+      max-width: 700px;
+      background: rgba(8, 32, 24, 0.9);
       border: 1px solid var(--border-hairline);
-      border-radius: 18px;
-      padding: 24px;
-      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48);
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
     }
-    body.chaos-theme .start-panel { background: rgba(28, 6, 13, 0.88); border-color: rgba(248, 113, 113, 0.28); }
-    .start-kicker { font-size: 0.75rem; font-weight: 700; color: #fcd34d; letter-spacing: 0.04em; margin-bottom: 4px; }
-    .start-title { font-family: var(--font-display); font-size: clamp(2.1rem, 4vw, 3rem); margin: 0 0 8px 0; line-height: 1.08; }
-    .start-pitch { margin: 0 0 20px 0; color: var(--text-dim); font-size: 0.94rem; line-height: 1.5; max-width: 64ch; }
-    .option-group { margin-bottom: 18px; }
-    .option-label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--text-dim); margin-bottom: 8px; }
-    .segmented-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 9px; }
+    .start-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .start-title { font-family: var(--font-display); font-size: clamp(1.65rem, 3.2vw, 2.2rem); margin: 0; line-height: 1.05; }
+    .ruleset-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.38);
+      color: #fde68a;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+    .start-pitch { margin: 0 0 14px 0; color: var(--text-dim); font-size: 0.84rem; line-height: 1.4; }
+    .option-group { margin-bottom: 12px; }
+    .option-label { display: block; font-size: 0.74rem; font-weight: 700; color: var(--text-dim); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .segmented-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .segmented-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
 
     .choice-btn {
       text-align: left;
-      padding: 12px 14px;
-      border-radius: 11px;
+      padding: 9px 11px;
+      border-radius: 10px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border-hairline);
       color: var(--text-light);
     }
     .choice-btn:hover { background: rgba(255, 255, 255, 0.1); }
     .choice-btn.active { background: rgba(245, 158, 11, 0.16); border-color: var(--accent-gold); }
-    .choice-btn.chaos-active { background: rgba(220, 38, 38, 0.22); border-color: #f87171; }
-    .choice-title { display: block; font-weight: 700; font-size: 0.94rem; margin-bottom: 3px; }
-    .choice-desc { display: block; font-size: 0.76rem; color: var(--text-dim); line-height: 1.35; }
+    .choice-title { display: block; font-weight: 700; font-size: 0.86rem; margin-bottom: 2px; }
+    .choice-desc { display: block; font-size: 0.72rem; color: var(--text-dim); line-height: 1.3; }
 
-    .count-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .setup-inline-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .count-row { display: flex; gap: 6px; flex-wrap: wrap; }
     .count-btn {
-      padding: 8px 13px;
-      min-height: 40px;
-      border-radius: 9px;
-      font-size: 0.82rem;
+      padding: 6px 11px;
+      min-height: 34px;
+      border-radius: 8px;
+      font-size: 0.78rem;
       font-weight: 700;
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid var(--border-hairline);
@@ -145,229 +165,268 @@
     }
     .count-btn.active { background: var(--accent-gold); color: #111827; border-color: var(--accent-gold); }
 
-    .seat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    .seat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 6px; margin-top: 6px; }
     .seat-toggle {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 9px 12px;
-      min-height: 42px;
-      border-radius: 10px;
+      padding: 6px 10px;
+      min-height: 36px;
+      border-radius: 8px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid var(--border-hairline);
       color: var(--text-light);
-      font-size: 0.84rem;
+      font-size: 0.78rem;
       font-weight: 600;
     }
-    .seat-role-human { color: #fcd34d; font-weight: 700; font-size: 0.76rem; }
-    .seat-role-cpu { color: #7dd3fc; font-weight: 700; font-size: 0.76rem; }
+    .seat-role-human { color: #fcd34d; font-weight: 700; font-size: 0.72rem; }
+    .seat-role-cpu { color: #7dd3fc; font-weight: 700; font-size: 0.72rem; }
 
-    .start-footer { display: flex; align-items: center; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+    .start-footer { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 
+    /* Compact Arena Table */
     .table-wrap {
       flex: 1;
       width: 100%;
-      max-width: 1180px;
+      max-width: 980px;
       margin: 0 auto;
-      padding: 14px 16px 24px;
+      padding: 8px 12px 14px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-    }
-
-    .chaos-banner {
-      border-radius: 12px;
-      padding: 9px 14px;
-      background: rgba(127, 29, 29, 0.35);
-      border: 1px solid rgba(248, 113, 113, 0.45);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      font-size: 0.84rem;
+      gap: 8px;
     }
 
     .multi-targets-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+      gap: 6px;
     }
     .multi-target-card {
       text-align: left;
+      background: rgba(8, 32, 24, 0.74);
+      border: 1px solid var(--border-hairline);
+      border-radius: 11px;
+      padding: 7px 10px;
+      color: var(--text-light);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .multi-target-card.active-turn { background: rgba(245, 158, 11, 0.14); border-color: var(--accent-gold); }
+    .multi-target-card.selected-target { background: rgba(6, 78, 59, 0.8); border-color: #34d399; box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.3); }
+    .multi-target-card.safe-player { background: rgba(6, 78, 59, 0.4); border-color: rgba(52, 211, 153, 0.4); opacity: 0.8; cursor: default; }
+    .multi-card-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 700; font-size: 0.8rem; }
+    .multi-card-valbox {
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 4px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .multi-card-valbox .target-value { font-size: 1.28rem; }
+    .multi-card-foot { display: flex; flex-wrap: wrap; gap: 4px; font-size: 0.68rem; color: var(--text-dim); min-height: 0; }
+
+    .player-zone {
       background: rgba(8, 32, 24, 0.72);
       border: 1px solid var(--border-hairline);
-      border-radius: 14px;
-      padding: 12px 14px;
-      color: var(--text-light);
+      border-radius: 12px;
+      padding: 9px 12px;
       display: flex;
       flex-direction: column;
       gap: 7px;
     }
-    .multi-target-card.active-turn { background: rgba(245, 158, 11, 0.14); border-color: var(--accent-gold); }
-    .multi-target-card.selected-target { background: rgba(6, 78, 59, 0.78); border-color: #34d399; box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.3); }
-    .multi-target-card.safe-player { background: rgba(6, 78, 59, 0.4); border-color: rgba(52, 211, 153, 0.4); opacity: 0.84; cursor: default; }
-    .multi-card-top { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 0.9rem; }
-    .multi-card-valbox {
-      background: rgba(0, 0, 0, 0.32);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 10px;
-      padding: 7px 11px;
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 8px;
-    }
-    .multi-card-valbox .target-value { font-size: 1.65rem; }
-    .multi-card-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 0.73rem; color: var(--text-dim); }
-
-    .player-zone {
-      background: rgba(8, 32, 24, 0.68);
-      border: 1px solid var(--border-hairline);
-      border-radius: 14px;
-      padding: 13px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    body.chaos-theme .player-zone { background: rgba(28, 6, 13, 0.68); }
-    .player-zone.active-turn { border-color: rgba(245, 158, 11, 0.65); box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25); }
-    .zone-header { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
-    .player-identity { display: flex; flex-direction: column; gap: 3px; }
-    .player-name { font-size: 1.02rem; font-weight: 700; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-    .turn-note { font-size: 0.78rem; font-weight: 700; color: var(--accent-gold); }
-    .timer-pill { font-family: var(--font-mono); font-size: 0.76rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a; }
+    .player-zone.active-turn { border-color: rgba(245, 158, 11, 0.65); box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.22); }
+    .zone-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .player-identity { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .player-name { font-size: 0.92rem; font-weight: 700; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .turn-note { font-size: 0.73rem; font-weight: 700; color: var(--accent-gold); }
+    .timer-pill { font-family: var(--font-mono); font-size: 0.72rem; font-weight: 800; padding: 1px 7px; border-radius: 6px; background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a; }
     .timer-pill.urgent { background: rgba(239, 68, 68, 0.25); border-color: rgba(248, 113, 113, 0.7); color: #fecaca; }
-    .status-line { font-size: 0.78rem; color: var(--text-dim); min-height: 18px; }
+
+    .mini-pips { display: inline-flex; align-items: center; gap: 3px; }
+    .mini-pip {
+      width: 9px;
+      height: 13px;
+      border-radius: 2px;
+      background: linear-gradient(135deg, #334155, #1e293b);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+
+    .status-pills { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .status-chip {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #e2e8f0;
+    }
+    .status-chip.curse { background: rgba(190, 24, 93, 0.26); border-color: rgba(244, 114, 182, 0.45); color: #fbcfe8; }
+    .status-chip.shield { background: rgba(14, 116, 144, 0.28); border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+    .status-chip.block { background: rgba(185, 28, 28, 0.3); border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }
 
     .target-display {
       display: flex;
       align-items: baseline;
-      gap: 12px;
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid var(--border-hairline);
-      border-radius: 10px;
-      padding: 8px 16px;
-    }
-    .target-caption { font-size: 0.76rem; color: var(--text-dim); font-weight: 600; }
-    .target-value { font-family: var(--font-display); font-size: clamp(1.65rem, 3vw, 2.3rem); font-weight: 700; color: #ffffff; font-variant-numeric: tabular-nums; }
-    .target-approx { font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-dim); }
-
-    .target-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .action-btn {
-      padding: 9px 14px;
-      min-height: 44px;
-      border-radius: 9px;
-      font-size: 0.84rem;
-      font-weight: 700;
-      color: #ffffff;
-      background: #065f46;
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      display: inline-flex;
-      align-items: center;
       gap: 8px;
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid var(--border-hairline);
+      border-radius: 9px;
+      padding: 5px 12px;
     }
-    .action-btn:hover:not(:disabled) { background: #047857; transform: translateY(-1px); }
-    .action-btn.opp-action { background: #7f1d1d; border-color: rgba(239, 68, 68, 0.5); }
-    .action-btn.opp-action:hover:not(:disabled) { background: #991b1b; }
-    .action-btn.blocked-btn { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.15); color: var(--text-dim); }
-    .preview-tag { font-family: var(--font-mono); font-size: 0.77rem; opacity: 0.92; }
+    .target-caption { font-size: 0.7rem; color: var(--text-dim); font-weight: 600; }
+    .target-value { font-family: var(--font-display); font-size: clamp(1.35rem, 2.5vw, 1.85rem); font-weight: 700; color: #ffffff; font-variant-numeric: tabular-nums; }
+    .target-approx { font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-dim); }
 
+    /* Center Compact Bar */
     .center-arena {
       display: flex;
-      flex-direction: column;
+      align-items: center;
       gap: 10px;
-      background: rgba(0, 0, 0, 0.22);
+      background: rgba(0, 0, 0, 0.24);
       border: 1px solid var(--border-hairline);
-      border-radius: 14px;
-      padding: 13px 16px;
+      border-radius: 11px;
+      padding: 7px 10px;
     }
-    .center-arena-row { display: grid; grid-template-columns: auto auto 1fr; gap: 14px; align-items: center; }
-    .pile-box { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-    .pile-label { font-size: 0.74rem; color: var(--text-dim); font-weight: 600; }
-    .deck-stack {
-      width: 78px;
-      height: 106px;
-      border-radius: 10px;
+    .pile-compact {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .deck-chip {
+      width: 46px;
+      height: 58px;
+      border-radius: 7px;
       background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-      border: 2px solid rgba(245, 158, 11, 0.45);
+      border: 1.5px solid rgba(245, 158, 11, 0.45);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      box-shadow: 3px 3px 0 #091410, 6px 6px 0 rgba(255, 255, 255, 0.12);
+      box-shadow: 2px 2px 0 #091410;
     }
-    .deck-count { font-family: var(--font-mono); font-size: 1.45rem; font-weight: 700; color: var(--accent-gold); }
-    .deck-sub { font-size: 0.7rem; color: var(--text-dim); }
+    .deck-count { font-family: var(--font-mono); font-size: 1.05rem; font-weight: 800; color: var(--accent-gold); line-height: 1; }
+    .deck-sub { font-size: 0.6rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.03em; margin-top: 2px; }
 
     .discard-slot {
-      width: 78px;
-      height: 106px;
-      border-radius: 10px;
+      width: 46px;
+      height: 58px;
+      border-radius: 7px;
       border: 1px dashed rgba(255, 255, 255, 0.25);
       display: flex;
       align-items: center;
       justify-content: center;
       background: rgba(255, 255, 255, 0.03);
     }
-    .discard-slot .game-card { width: 78px; height: 106px; min-height: 106px; padding: 6px; cursor: default; pointer-events: none; }
-    .discard-slot .card-symbol { font-size: 1.6rem; }
-    .discard-slot .card-name { font-size: 0.66rem; }
-    .discard-slot .card-hint { display: none; }
+    .discard-slot .game-card { width: 46px; height: 58px; min-height: 58px; padding: 3px; border-radius: 7px; cursor: default; pointer-events: none; justify-content: center; }
+    .discard-slot .card-top, .discard-slot .card-hint { display: none; }
+    .discard-slot .card-symbol { font-size: 1.2rem; margin: 0; }
+    .discard-slot .card-name { font-size: 0.56rem; margin: 1px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    .arena-feed { display: flex; flex-direction: column; gap: 8px; min-width: 190px; }
-    .log-box { font-size: 0.9rem; line-height: 1.45; color: var(--text-light); }
+    .arena-feed { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .log-box { font-size: 0.81rem; line-height: 1.35; color: var(--text-light); }
     .toast-banner {
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-size: 0.84rem;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 0.78rem;
       font-weight: 600;
       background: rgba(239, 68, 68, 0.22);
       border: 1px solid rgba(239, 68, 68, 0.55);
       color: #fecaca;
     }
 
-    .hand-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
-    .card-back {
-      width: 56px;
-      height: 80px;
-      border-radius: 9px;
-      background: repeating-linear-gradient(45deg, #1e293b, #1e293b 6px, #283548 6px, #283548 12px);
-      border: 1px solid rgba(255, 255, 255, 0.22);
+    /* Unified Action Dock */
+    .action-dock {
+      background: rgba(5, 22, 16, 0.72);
+      border: 1px solid var(--border-hairline);
+      border-radius: 11px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .action-dock-head {
       display: flex;
       align-items: center;
-      justify-content: center;
-      font-family: var(--font-display);
-      font-size: 1.15rem;
-      color: rgba(245, 158, 11, 0.65);
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.77rem;
+      color: var(--text-dim);
     }
+    .action-dock-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 7px;
+    }
+    .action-group-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .action-group-label { font-size: 0.71rem; font-weight: 700; color: var(--text-dim); }
+    .target-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
+    .action-btn {
+      padding: 6px 10px;
+      min-height: 36px;
+      border-radius: 8px;
+      font-size: 0.79rem;
+      font-weight: 700;
+      color: #ffffff;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .action-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+    .action-btn.tone-best { background: #059669; border-color: #6ee7b7; box-shadow: 0 0 12px rgba(16, 185, 129, 0.28); }
+    .action-btn.tone-good { background: #0f766e; border-color: #5eead4; }
+    .action-btn.tone-neutral { background: #b45309; border-color: #fcd34d; color: #fffbeb; }
+    .action-btn.tone-bad { background: #9a3412; border-color: #fb923c; color: #fff7ed; }
+    .action-btn.tone-worst { background: #991b1b; border-color: #f87171; box-shadow: 0 0 10px rgba(239, 68, 68, 0.25); }
+    .action-btn.tone-blocked { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.15); color: var(--text-dim); }
+    .preview-tag { font-family: var(--font-mono); font-size: 0.73rem; opacity: 0.94; }
+
+    /* Compact Single-Row Hand */
+    .hand-row { display: flex; gap: 7px; flex-wrap: wrap; align-items: stretch; }
     .game-card {
-      width: 122px;
-      min-height: 162px;
+      flex: 1 1 88px;
+      max-width: 128px;
+      min-width: 82px;
+      min-height: 112px;
       background: var(--card-paper);
       color: var(--card-ink);
-      border-radius: 12px;
+      border-radius: 10px;
       border: 2px solid var(--border-card);
-      padding: 9px 9px 11px;
+      padding: 6px 6px 7px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       text-align: center;
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.26);
       position: relative;
       user-select: none;
     }
-    .game-card:hover:not(:disabled) { transform: translateY(-5px); box-shadow: 0 12px 24px rgba(0, 0, 0, 0.36); }
+    .game-card:hover:not(:disabled) { transform: translateY(-4px); box-shadow: 0 10px 20px rgba(0, 0, 0, 0.34); }
     .game-card.selected {
-      transform: translateY(-10px);
+      transform: translateY(-7px);
       border-color: var(--accent-gold);
-      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45), 0 14px 26px rgba(0, 0, 0, 0.42);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.45), 0 10px 22px rgba(0, 0, 0, 0.4);
     }
 
-    .card-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.7rem; font-weight: 700; color: var(--card-muted); }
+    .card-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.62rem; font-weight: 700; color: var(--card-muted); }
     .card-type-text { font-weight: 600; }
-    .card-symbol { font-family: var(--font-display); font-size: 2.25rem; font-weight: 700; line-height: 1.05; margin: 5px 0; color: var(--card-ink); }
+    .card-symbol { font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; line-height: 1.05; margin: 2px 0; color: var(--card-ink); }
     .card-symbol.type-constant { color: #0369a1; }
     .card-symbol.type-operator { color: #b45309; }
     .card-symbol.type-calculus { color: #6d28d9; }
@@ -375,11 +434,8 @@
     .card-symbol.type-log { color: #0f766e; }
     .card-symbol.type-trig { color: #4338ca; }
     .card-symbol.type-special { color: #047857; }
-    .card-symbol.type-chaos { color: #b91c1c; }
-    .card-name { font-size: 0.84rem; font-weight: 700; color: var(--card-ink); margin-bottom: 2px; }
-    .card-hint { font-size: 0.69rem; color: var(--card-muted); line-height: 1.25; }
-
-    .utility-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+    .card-name { font-size: 0.75rem; font-weight: 700; color: var(--card-ink); margin-bottom: 1px; }
+    .card-hint { font-size: 0.62rem; color: var(--card-muted); line-height: 1.2; }
 
     .overlay-backdrop {
       position: fixed;
@@ -388,100 +444,98 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
       z-index: 50;
     }
     .modal-card {
       width: 100%;
-      max-width: 580px;
+      max-width: 540px;
       max-height: 90dvh;
       overflow-y: auto;
       background: #0d3528;
       border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 16px;
-      padding: 22px;
+      border-radius: 14px;
+      padding: 18px 20px;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
       color: var(--text-light);
     }
-    .modal-title { font-family: var(--font-display); font-size: 1.55rem; margin: 0 0 6px 0; }
-    .modal-sub { font-size: 0.82rem; color: var(--text-dim); margin: 0 0 14px 0; }
+    .modal-title { font-family: var(--font-display); font-size: 1.4rem; margin: 0 0 4px 0; }
+    .modal-sub { font-size: 0.78rem; color: var(--text-dim); margin: 0 0 12px 0; }
     .howto-tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      padding: 4px;
-      border-radius: 10px;
+      gap: 5px;
+      padding: 3px;
+      border-radius: 9px;
       background: rgba(0, 0, 0, 0.28);
       border: 1px solid var(--border-hairline);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .howto-tab {
-      min-height: 38px;
-      padding: 6px 10px;
-      border-radius: 7px;
+      min-height: 34px;
+      padding: 5px 8px;
+      border-radius: 6px;
       background: transparent;
       color: var(--text-dim);
-      font-size: 0.8rem;
+      font-size: 0.77rem;
       font-weight: 700;
     }
     .howto-tab.active { background: var(--accent-gold); color: #111827; }
     .howto-card {
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid var(--border-hairline);
-      border-radius: 10px;
-      padding: 11px 13px;
-      margin-bottom: 10px;
+      border-radius: 9px;
+      padding: 9px 11px;
+      margin-bottom: 8px;
     }
-    .howto-card-title { font-weight: 700; font-size: 0.86rem; color: #fde68a; margin-bottom: 4px; }
-    .howto-card-body { font-size: 0.82rem; line-height: 1.48; color: var(--text-dim); margin: 0; }
-    .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
-    .rules-body { font-size: 0.9rem; line-height: 1.55; color: var(--text-dim); margin-bottom: 16px; }
-    .win-stats { background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border-hairline); border-radius: 10px; padding: 14px 16px; margin: 14px 0 18px; font-size: 0.88rem; line-height: 1.6; }
-    .modal-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .checkbox-row { display: inline-flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--text-dim); cursor: pointer; }
+    .howto-card-title { font-weight: 700; font-size: 0.82rem; color: #fde68a; margin-bottom: 3px; }
+    .howto-card-body { font-size: 0.78rem; line-height: 1.42; color: var(--text-dim); margin: 0; }
+    .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 8px; }
+    .rules-body { font-size: 0.86rem; line-height: 1.5; color: var(--text-dim); margin-bottom: 14px; }
+    .win-stats { background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border-hairline); border-radius: 10px; padding: 12px 14px; margin: 12px 0 14px; font-size: 0.84rem; line-height: 1.55; }
+    .modal-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .checkbox-row { display: inline-flex; align-items: center; gap: 6px; font-size: 0.74rem; color: var(--text-dim); cursor: pointer; }
 
-    /* Settings rows */
     .setting-row {
       width: 100%;
-      min-height: 46px;
-      padding: 10px 14px;
-      border-radius: 10px;
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: 9px;
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid var(--border-hairline);
       color: var(--text-light);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 0.88rem;
+      font-size: 0.84rem;
       font-weight: 700;
-      margin-bottom: 8px;
+      margin-bottom: 7px;
     }
     .setting-row:hover { background: rgba(255, 255, 255, 0.13); }
 
     /* Card Academy Offline Mode */
-    .academy-wrap { flex: 1; width: 100%; max-width: 960px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-    .academy-panel { background: rgba(8, 32, 24, 0.82); border: 1px solid var(--border-hairline); border-radius: 16px; padding: 18px; }
-    .academy-menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
-    .academy-box { background: rgba(0, 0, 0, 0.28); border: 1px solid var(--border-hairline); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
-    .academy-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 5px; display: block; }
+    .academy-wrap { flex: 1; width: 100%; max-width: 820px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .academy-panel { background: rgba(8, 32, 24, 0.85); border: 1px solid var(--border-hairline); border-radius: 14px; padding: 15px; }
+    .academy-menu-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .academy-box { background: rgba(0, 0, 0, 0.28); border: 1px solid var(--border-hairline); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; font-size: 0.86rem; }
+    .academy-label { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 3px; display: block; }
     .quiz-opt {
       width: 100%;
       text-align: left;
-      min-height: 46px;
-      padding: 11px 14px;
-      border-radius: 10px;
+      min-height: 40px;
+      padding: 8px 12px;
+      border-radius: 9px;
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid var(--border-hairline);
       color: var(--text-light);
-      font-size: 0.88rem;
+      font-size: 0.83rem;
       font-weight: 600;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
     .quiz-opt:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
     .quiz-opt.correct { background: rgba(16, 185, 129, 0.25); border-color: #34d399; color: #d1fae5; }
     .quiz-opt.wrong { background: rgba(239, 68, 68, 0.25); border-color: #f87171; color: #fecaca; }
 
-    /* Muted-All Absolute Zero Easter Egg (1s in -> 2s stay -> 1s out) */
     @keyframes eggTextCard4s {
       0% { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.88); filter: blur(8px); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
       25% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); animation-timing-function: linear; }
@@ -525,112 +579,101 @@
       animation: eggTextGlyph4s 4000ms forwards;
     }
 
-    @media (max-width: 760px) {
-      .center-arena-row { grid-template-columns: 1fr 1fr; }
-      .arena-feed { grid-column: 1 / -1; }
+    @media (max-width: 640px) {
+      .segmented-grid, .academy-menu-grid { grid-template-columns: 1fr; }
       .steps-grid { grid-template-columns: 1fr; }
-      .game-card { width: 104px; min-height: 142px; }
-      .card-symbol { font-size: 1.9rem; }
+      .hand-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .game-card { max-width: none; min-width: 0; min-height: 94px; padding: 5px; }
+      .card-symbol { font-size: 1.45rem; }
+      .card-hint { font-size: 0.58rem; }
+      .center-arena { flex-wrap: wrap; }
     }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">| Zero |</div>
-    <div id="metaStatus" class="meta-strip">Offline 43-Card Edition · Max 6 Active Cards</div>
+    <div id="metaStatus" class="meta-strip">Linear Standard · 32 Cards · Max 6 Active</div>
     <div class="topbar-actions">
-      <button id="settingsBtn" class="btn-ghost" type="button">Audio &amp; Rules</button>
-      <button id="howToBtnGame" class="btn-ghost" type="button">How to Play</button>
-      <button id="newGameBtn" class="btn-ghost hidden" type="button">Main Menu</button>
+      <button id="settingsBtn" class="btn-ghost" type="button">Audio</button>
+      <button id="howToBtnGame" class="btn-ghost" type="button">Rules</button>
+      <button id="newGameBtn" class="btn-ghost hidden" type="button">Menu</button>
     </div>
   </header>
 
   <main id="startScreen" class="start-wrap">
     <section class="start-panel">
-      <div class="start-kicker">Clash of Formulas · Offline Edition</div>
-      <h1 class="start-title">| Zero |</h1>
+      <div class="start-head">
+        <h1 class="start-title">| Zero |</h1>
+        <span class="ruleset-pill">Linear Standard · 30s/turn · 32 Cards</span>
+      </div>
       <p class="start-pitch">
-        Steer your Target Number to exact <strong>0</strong> — reach 0 to stay safe; <strong>last player to zero loses</strong> (max <strong>6 active cards</strong> in all matches).
+        Steer your Target Number to exact <strong>0</strong> (16–24 start) — reach 0 to stay safe; <strong>last player to zero loses</strong>.
       </p>
 
       <div class="option-group">
-        <span class="option-label">Choose Format</span>
+        <span class="option-label">Format</span>
         <div id="formatGroup" class="segmented-grid">
           <button type="button" class="choice-btn active" data-format="duel">
-            <span class="choice-title">Duel Mode (1v1)</span>
-            <span class="choice-desc">2 players vs CPU or Same-Device pass-and-play.</span>
+            <span class="choice-title">Duel (1v1)</span>
+            <span class="choice-desc">vs CPU or 2P pass-and-play</span>
           </button>
           <button type="button" class="choice-btn" data-format="multi">
-            <span class="choice-title">Multiplayer (3–6P)</span>
-            <span class="choice-desc">Same-device arena — help yourself or push any rival.</span>
+            <span class="choice-title">Arena (3–6P)</span>
+            <span class="choice-desc">Same-device Human &amp; CPU seats</span>
           </button>
           <button type="button" class="choice-btn" data-format="academy">
-            <span class="choice-title">Solo: Card Academy</span>
-            <span class="choice-desc">Learn real-math equations, interactions &amp; quizzes offline.</span>
+            <span class="choice-title">Card Academy</span>
+            <span class="choice-desc">Learn 32 cards &amp; math quizzes</span>
           </button>
         </div>
       </div>
 
       <div id="matchConfigSection">
-        <div class="option-group">
-          <span class="option-label">Ruleset</span>
-          <div id="rulesetGroup" class="segmented-grid">
-            <button type="button" class="choice-btn active" data-ruleset="standard">
-              <span class="choice-title">Linear Standard</span>
-              <span class="choice-desc">30s/turn · 16–24 targets · 32 cards</span>
-            </button>
-            <button type="button" class="choice-btn" data-ruleset="chaos">
-              <span class="choice-title">Chaos Theorem</span>
-              <span class="choice-desc">35s/turn · 28–42 targets · 43 cards &amp; Chaos shifts</span>
-            </button>
-            <button type="button" class="choice-btn" data-ruleset="blitz">
-              <span class="choice-title">Delta Blitz (dt→0)</span>
-              <span class="choice-desc">10s clock · 10–16 targets · draw 2/turn</span>
-            </button>
-            <button type="button" class="choice-btn" data-ruleset="overdrive">
-              <span class="choice-title">Chain Rule (2×)</span>
-              <span class="choice-desc">2 plays/turn · 40–64 targets · ×3, ⊙, ⏩</span>
-            </button>
-          </div>
-        </div>
-
         <div id="duelOptions" class="option-group">
-          <span class="option-label">Duel Setup</span>
-          <div id="modeGroup" class="segmented-grid" style="margin-bottom:10px;">
+          <div id="modeGroup" class="segmented-grid-2" style="margin-bottom:10px;">
             <button type="button" class="choice-btn active" data-mode="cpu">
               <span class="choice-title">1P vs Computer</span>
-              <span class="choice-desc">Battle a smart mathematical CPU opponent.</span>
+              <span class="choice-desc">Solo match against CPU</span>
             </button>
             <button type="button" class="choice-btn" data-mode="pvp">
               <span class="choice-title">2P Same Device</span>
-              <span class="choice-desc">Pass-and-play with optional privacy handoff.</span>
+              <span class="choice-desc">Pass-and-play with handoff</span>
             </button>
           </div>
-          <div id="duelSeriesRow" class="count-row" style="margin-bottom:0;">
-            <button type="button" class="count-btn active" data-series="single">Single Game</button>
-            <button type="button" class="count-btn" data-series="bo3">Best of 3</button>
+          <div class="setup-inline-row" style="margin-bottom:0;">
+            <div>
+              <span class="option-label">Match Length</span>
+              <div id="duelSeriesRow" class="count-row">
+                <button type="button" class="count-btn active" data-series="single">Single Game</button>
+                <button type="button" class="count-btn" data-series="bo3">Best of 3</button>
+              </div>
+            </div>
+            <div id="duelDiffWrap">
+              <span class="option-label">CPU Level</span>
+              <div id="diffGroupDuel" class="count-row"></div>
+            </div>
           </div>
         </div>
 
         <div id="multiOptions" class="option-group hidden">
-          <span class="option-label">Players (3–6)</span>
-          <div id="countGroup" class="count-row">
-            <button type="button" class="count-btn" data-count="3">3 Players</button>
-            <button type="button" class="count-btn active" data-count="4">4 Players</button>
-            <button type="button" class="count-btn" data-count="5">5 Players</button>
-            <button type="button" class="count-btn" data-count="6">6 Players</button>
+          <div class="setup-inline-row">
+            <div>
+              <span class="option-label">Players (3–6)</span>
+              <div id="countGroup" class="count-row">
+                <button type="button" class="count-btn" data-count="3">3P</button>
+                <button type="button" class="count-btn active" data-count="4">4P</button>
+                <button type="button" class="count-btn" data-count="5">5P</button>
+                <button type="button" class="count-btn" data-count="6">6P</button>
+              </div>
+            </div>
+            <div>
+              <span class="option-label">CPU Level</span>
+              <div id="diffGroupMulti" class="count-row"></div>
+            </div>
           </div>
-          <span class="option-label">Seats (click to toggle Human / CPU)</span>
+          <span class="option-label">Seats (tap to toggle Human / CPU)</span>
           <div id="seatGrid" class="seat-grid"></div>
-        </div>
-
-        <div class="option-group">
-          <span class="option-label">CPU Difficulty</span>
-          <div id="diffGroup" class="count-row" style="margin-bottom:0;">
-            <button type="button" class="count-btn" data-diff="easy">Easy</button>
-            <button type="button" class="count-btn active" data-diff="normal">Normal</button>
-            <button type="button" class="count-btn" data-diff="hard">Hard</button>
-          </div>
         </div>
       </div>
 
@@ -644,10 +687,10 @@
   <!-- Card Academy Solo Mode -->
   <main id="academyScreen" class="academy-wrap hidden">
     <section class="academy-panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
         <div>
-          <h2 style="font-family:var(--font-display);margin:0;font-size:1.5rem;">Card Academy</h2>
-          <div id="academyProgress" style="font-size:0.8rem;color:var(--text-dim);">Learn card formulas, real math equations &amp; interactions</div>
+          <h2 style="font-family:var(--font-display);margin:0;font-size:1.35rem;">Card Academy</h2>
+          <div id="academyProgress" style="font-size:0.78rem;color:var(--text-dim);">Learn the 32 Linear Standard cards &amp; math formulas</div>
         </div>
         <button id="academyBackBtn" class="btn-ghost" type="button">Back to Menu</button>
       </div>
@@ -655,15 +698,15 @@
       <div id="academyMenu" class="academy-menu-grid">
         <button type="button" class="choice-btn" data-acad-mode="flashcards">
           <span class="choice-title">Study Flashcards</span>
-          <span class="choice-desc">Browse all 43 cards: real-math meaning, example equation, game interactions &amp; fun facts.</span>
+          <span class="choice-desc">Browse all 32 cards: real-math meaning, equations &amp; interactions.</span>
         </button>
         <button type="button" class="choice-btn" data-acad-mode="mixed">
           <span class="choice-title">Mixed Arcade Quiz</span>
-          <span class="choice-desc">8 rounds mixing real-math equations, rule interactions &amp; visual card ID.</span>
+          <span class="choice-desc">8 rounds mixing equations, rules &amp; visual card ID.</span>
         </button>
         <button type="button" class="choice-btn" data-acad-mode="multiple_choice">
           <span class="choice-title">Real Math &amp; Rules Quiz</span>
-          <span class="choice-desc">Multiple-choice practice on real math equations, curses &amp; rules.</span>
+          <span class="choice-desc">Multiple-choice practice on equations, curses &amp; rules.</span>
         </button>
         <button type="button" class="choice-btn" data-acad-mode="identification">
           <span class="choice-title">Card Identification</span>
@@ -676,18 +719,17 @@
   </main>
 
   <main id="gameScreen" class="table-wrap hidden">
-    <div id="chaosBanner" class="chaos-banner hidden"></div>
-
-    <!-- Duel Mode Opponent Zone -->
+    <!-- Compact Duel Opponent Strip -->
     <section id="oppZone" class="player-zone">
       <div class="zone-header">
         <div class="player-identity">
           <div class="player-name">
             <span id="oppName">Computer</span>
-            <span id="oppCardsCount" class="turn-note">5/6 cards</span>
+            <span id="oppPips" class="mini-pips" aria-hidden="true"></span>
+            <span id="oppCardsCount" class="turn-note">5/6</span>
             <span id="oppScoreBadge" class="turn-note hidden"></span>
           </div>
-          <div id="oppStatusTags" class="status-line">No active effects</div>
+          <div id="oppStatusTags" class="status-pills"></div>
         </div>
         <div class="target-display">
           <span class="target-caption">Target</span>
@@ -695,36 +737,48 @@
           <span id="oppApprox" class="target-approx hidden"></span>
         </div>
       </div>
-      <div id="oppActions" class="target-actions hidden"></div>
-      <div id="oppHandEl" class="hand-row"></div>
     </section>
 
     <!-- Multiplayer Targets Grid (3-6 players) -->
     <section id="multiSection" class="hidden">
-      <div id="multiPromptLabel" class="option-label">All Players' Target Numbers — Reach 0 to stay safe; last player to zero loses</div>
       <div id="multiTargetsGrid" class="multi-targets-grid"></div>
     </section>
 
-    <!-- Center Piles & Move Log -->
+    <!-- Compact Center Piles & Move Log -->
     <section class="center-arena">
-      <div class="center-arena-row">
-        <div class="pile-box">
-          <span class="pile-label">Draw Pile</span>
-          <div class="deck-stack">
-            <span id="drawCount" class="deck-count">22</span>
-            <span class="deck-sub">cards</span>
-          </div>
+      <div class="pile-compact">
+        <div class="deck-chip" title="Draw Pile">
+          <span id="drawCount" class="deck-count">22</span>
+          <span class="deck-sub">Draw</span>
         </div>
-        <div class="pile-box">
-          <span class="pile-label">Discard</span>
-          <div id="discardCardSlot" class="discard-slot"></div>
+        <div id="discardCardSlot" class="discard-slot" title="Top Discard"></div>
+      </div>
+      <div class="arena-feed">
+        <div id="lastMoveLog" class="log-box">Select a card below to preview moves.</div>
+        <div id="toastMsg" class="toast-banner hidden"></div>
+      </div>
+    </section>
+
+    <!-- Unified Action Dock (Single calm place for all playable choices) -->
+    <section id="actionDock" class="action-dock">
+      <div class="action-dock-head">
+        <span id="actionDockHint">Tap a card in your hand below to preview actions (green = good, red = bad).</span>
+        <button id="discardPassBtn" class="btn-ghost" type="button" disabled>Discard &amp; Pass</button>
+      </div>
+      <div id="actionDockGrid" class="action-dock-grid hidden">
+        <div id="selfActionsBox" class="action-group-box hidden">
+          <div id="selfActionsLabel" class="action-group-label">On Your Target</div>
+          <div id="selfActions" class="target-actions"></div>
         </div>
-        <div class="arena-feed">
-          <div id="lastMoveLog" class="log-box">Select a card from your hand below, then choose a target action.</div>
-          <div id="toastMsg" class="toast-banner hidden"></div>
+        <div id="oppActionsBox" class="action-group-box hidden">
+          <div id="oppActionsLabel" class="action-group-label">On Rival</div>
+          <div id="oppActions" class="target-actions"></div>
         </div>
       </div>
-      <div id="multiActions" class="target-actions hidden" style="border-top:1px solid rgba(255,255,255,0.1);padding-top:10px;"></div>
+      <div id="multiActionsBox" class="action-group-box hidden">
+        <div id="multiActionsLabel" class="action-group-label">On Selected Target</div>
+        <div id="multiActions" class="target-actions"></div>
+      </div>
     </section>
 
     <!-- Active Player Hand Zone -->
@@ -736,8 +790,12 @@
             <span id="selfTurnBadge" class="turn-note">Your Turn</span>
             <span id="turnTimerBadge" class="timer-pill hidden">30s</span>
             <span id="selfScoreBadge" class="turn-note hidden"></span>
+            <label id="skipHandoffWrap" class="checkbox-row hidden">
+              <input id="skipHandoffChk" type="checkbox" />
+              Open-hand
+            </label>
           </div>
-          <div id="selfStatusTags" class="status-line">No active effects</div>
+          <div id="selfStatusTags" class="status-pills"></div>
         </div>
         <div class="target-display">
           <span class="target-caption">Your Target</span>
@@ -745,51 +803,41 @@
           <span id="selfApprox" class="target-approx hidden"></span>
         </div>
       </div>
-      <div id="selfActions" class="target-actions hidden"></div>
       <div id="selfHandEl" class="hand-row"></div>
-      <div class="utility-row">
-        <div class="target-actions">
-          <button id="discardPassBtn" class="btn-ghost" type="button" disabled>Discard Selected &amp; Pass</button>
-        </div>
-        <label id="skipHandoffWrap" class="checkbox-row hidden">
-          <input id="skipHandoffChk" type="checkbox" />
-          Open-hand play (skip pass curtain)
-        </label>
-      </div>
     </section>
   </main>
 
-  <!-- Beginner-Friendly Tabbed How to Play -->
+  <!-- Tabbed How to Play -->
   <div id="howToOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="howToTitle">
     <div class="modal-card">
       <h2 id="howToTitle" class="modal-title">How to Play</h2>
-      <p class="modal-sub">Offline Complete Edition · Tap a tab below</p>
+      <p class="modal-sub">Offline Linear Standard Edition · 32 Cards · Max 6 Active</p>
 
       <div class="howto-tabs">
         <button type="button" class="howto-tab active" data-howto-tab="start">Quick Start</button>
         <button type="button" class="howto-tab" data-howto-tab="cards">Card Families</button>
-        <button type="button" class="howto-tab" data-howto-tab="rules">Modes &amp; Rules</button>
+        <button type="button" class="howto-tab" data-howto-tab="rules">Rules</button>
       </div>
 
       <div id="howtoPanelStart">
         <div class="howto-card" style="border-color: rgba(52, 211, 153, 0.45); background: rgba(6, 78, 59, 0.4);">
           <div class="howto-card-title" style="color: #6ee7b7;">Main Goal</div>
           <p class="howto-card-body" style="color: #f8fafc;">
-            Every player starts with a Target Number. Reach <strong>exact 0</strong> to be Safe — <strong>the last player left to zero loses!</strong>
+            Every player starts at 16–24. Reach <strong>exact 0</strong> to be Safe — <strong>the last player left to zero loses!</strong>
           </p>
         </div>
         <div class="steps-grid">
           <div class="howto-card" style="margin-bottom:0;">
             <div class="howto-card-title">1 · Pick a Card</div>
-            <p class="howto-card-body">Tap a card in your hand (max <strong>6 active cards</strong> in all matches).</p>
+            <p class="howto-card-body">Tap a card in your hand (max 6 active cards).</p>
           </div>
           <div class="howto-card" style="margin-bottom:0;">
-            <div class="howto-card-title" style="color:#7dd3fc;">2 · Pick a Target</div>
-            <p class="howto-card-body">Help yourself toward 0 or push a rival farther away.</p>
+            <div class="howto-card-title" style="color:#7dd3fc;">2 · Read Colors</div>
+            <p class="howto-card-body">Green/Teal moves help you or hinder rivals; Red/Orange hurt you or help rivals.</p>
           </div>
           <div class="howto-card" style="margin-bottom:0;">
             <div class="howto-card-title" style="color:#6ee7b7;">3 · Play or Pass</div>
-            <p class="howto-card-body">Apply a formula (or Discard &amp; Pass) before the turn clock hits 0.</p>
+            <p class="howto-card-body">Apply a move (or Discard &amp; Pass) within the 30s turn clock.</p>
           </div>
         </div>
       </div>
@@ -797,38 +845,34 @@
       <div id="howtoPanelCards" class="hidden">
         <div class="howto-card">
           <div class="howto-card-title">Numbers &amp; Constants · 1, 2, 3, 5, 8, √2, e, π</div>
-          <p class="howto-card-body">Add (+) or subtract (−) exact values (doubled 2× by <strong>Δ ×2</strong>). Constants also bring exact powers: <strong>√2</strong> does <strong>×√2 / ÷√2</strong>, <strong>e</strong> does <strong>×e / eˣ (0–5) / ÷e</strong>, and <strong>π</strong> does <strong>×π / ×π/2 / ÷π</strong>!</p>
+          <p class="howto-card-body">Add (+) or subtract (−) exact values (doubled 2× by <strong>Δ ×2</strong>). <strong>√2</strong> does ×√2 / ÷√2, <strong>e</strong> does ×e / eˣ (0–5) / ÷e, and <strong>π</strong> does ×π / ×π/2 / ÷π.</p>
         </div>
         <div class="howto-card">
           <div class="howto-card-title" style="color:#fdba74;">Operations · ×2, ÷2, x², √, x³, ∛x, x!, |x|, 2ˣ, ⌊x⌋</div>
-          <p class="howto-card-body">Double, halve (rounded), square/cube, square or cube roots (<strong>√−1 = i</strong>), factorials (0!–12!), |z| modulus, 2ˣ, or Floor ⌊x⌋ (strips √2, e, π).</p>
+          <p class="howto-card-body">Double, halve (rounded), square/cube, square or cube roots (<strong>√−1 = i</strong>), factorials (0!–12!), |z| modulus, 2ˣ, or Floor ⌊x⌋.</p>
         </div>
         <div class="howto-card">
           <div class="howto-card-title" style="color:#5eead4;">Functions · ln, sin, cos</div>
-          <p class="howto-card-body"><strong>ln(1)=0</strong> and <strong>ln(eᵏ)=k</strong> (x&gt;0). <strong>sin / cos</strong> hit exact 0 at π multiples or snap ±1 (in Chaos Mode: +3 offset!).</p>
+          <p class="howto-card-body"><strong>ln(1)=0</strong> and <strong>ln(eᵏ)=k</strong> (x&gt;0). <strong>sin / cos</strong> hit exact 0 at π multiples or snap ±1.</p>
         </div>
         <div class="howto-card">
           <div class="howto-card-title" style="color:#c4b5fd;">Calculus &amp; Complex · d/dx, ∫, lim, ∇, i</div>
-          <p class="howto-card-body"><strong>d/dx</strong> snaps <strong>|z| ≤ 10</strong> (≤ 6 in Blitz) to 0 or lifts <strong>∫</strong>. <strong>∫</strong> adds +e &amp; blocks d/dx. <strong>lim</strong> nudges 1 closer &amp; shields ×2/x²/x³/×3. <strong>∇</strong> purges &amp; halves (or 0 if <strong>|z| ≤ 5</strong>). <strong>i</strong> adds, rotates, surges (<strong>×2i</strong>), negates (<strong>×i²</strong>), or drops <strong>i</strong> with <strong>Re(z)</strong>.</p>
+          <p class="howto-card-body"><strong>d/dx</strong> snaps <strong>|z| ≤ 10</strong> to 0 or lifts <strong>∫</strong>. <strong>∫</strong> adds +e &amp; blocks d/dx. <strong>lim</strong> nudges 1 closer &amp; shields ×2/x²/x³. <strong>∇</strong> purges &amp; halves (or 0 if <strong>|z| ≤ 5</strong>). <strong>i</strong> adds, rotates, surges (×2i), negates (×i²), or drops <strong>i</strong> via Re(z).</p>
         </div>
         <div class="howto-card">
-          <div class="howto-card-title" style="color:#6ee7b7;">Specials &amp; Chaos · 0, Σ, Δ, ∅, ⊂, ⇄ + Chaos Cards</div>
-          <p class="howto-card-body"><strong>0</strong> sets x⁰=1 (+3 in Chaos) · <strong>Σ</strong> ± hand integer sum · <strong>Δ</strong> ±2 + 2× curse · <strong>∅</strong> skips rival · <strong>⊂</strong> seals hand to 2 · <strong>⇄</strong> swaps targets (&amp; hands in Chaos).</p>
+          <div class="howto-card-title" style="color:#6ee7b7;">Specials · 0, Σ, Δ, ∅, ⊂, ⇄</div>
+          <p class="howto-card-body"><strong>0</strong> sets x⁰=1 · <strong>Σ</strong> ± hand integer sum · <strong>Δ</strong> ±2 + 2× curse · <strong>∅</strong> skips rival · <strong>⊂</strong> seals hand to 2 · <strong>⇄</strong> swaps targets.</p>
         </div>
       </div>
 
       <div id="howtoPanelRules" class="hidden">
         <div class="howto-card">
-          <div class="howto-card-title">6-Card Active Hand Limit (Except Solo Academy)</div>
-          <p class="howto-card-body">Players can hold at most <strong>6 active cards</strong>. In Chaos Theorem, drawing past 6 triggers a Chaos Overflow penalty on everyone!</p>
-        </div>
-        <div class="howto-card">
-          <div class="howto-card-title" style="color:#7dd3fc;">4 Rulesets + Solo Card Academy</div>
-          <p class="howto-card-body">Play <strong>Linear Standard</strong> (30s), <strong>Chaos Theorem</strong> (35s, events every 4 turns), <strong>Delta Blitz</strong> (10s clock), <strong>Chain Rule 2×</strong> (2 plays/turn), or study real math equations in <strong>Card Academy</strong>.</p>
+          <div class="howto-card-title">Linear Standard Ruleset</div>
+          <p class="howto-card-body">30s per turn · Targets 16–24 · Draw 1 card/turn · 32-card formula deck · Max 6 active cards in hand.</p>
         </div>
         <div class="howto-card">
           <div class="howto-card-title" style="color:#6ee7b7;">Empty-Hand &amp; 2-Player Last Chance</div>
-          <p class="howto-card-body">Empty hand (0 cards): draw 3 &amp; skip next turn. In 2P (except Blitz), if Player 1 hits 0 first, Player 2 gets <strong>1 Last Chance turn</strong> (ignoring <strong>∅</strong>) for a Draw.</p>
+          <p class="howto-card-body">Empty hand (0 cards): draw 3 &amp; skip next turn. In 2P Duel, if Player 1 hits 0 first, Player 2 gets <strong>1 Last Chance turn</strong> (ignoring <strong>∅</strong>) for a Draw.</p>
         </div>
       </div>
 
@@ -840,9 +884,9 @@
 
   <!-- Audio Settings Modal -->
   <div id="settingsOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-    <div class="modal-card" style="max-width:400px;">
+    <div class="modal-card" style="max-width:380px;">
       <h2 id="settingsTitle" class="modal-title">Audio Settings</h2>
-      <p class="modal-sub">Self-contained synth sound effects, background music &amp; voice</p>
+      <p class="modal-sub">Self-contained synth sound effects, music &amp; voice</p>
       <button id="sfxToggleBtn" class="setting-row" type="button">
         <span>Sound Effects</span><span id="sfxStateLabel" style="color:#6ee7b7;">On</span>
       </button>
@@ -852,16 +896,16 @@
       <button id="voiceToggleBtn" class="setting-row" type="button">
         <span>Voice Announcements</span><span id="voiceStateLabel" style="color:#6ee7b7;">On</span>
       </button>
-      <div class="modal-actions" style="margin-top:14px;">
+      <div class="modal-actions" style="margin-top:10px;">
         <button id="closeSettingsBtn" class="btn-primary" type="button" style="width:100%;">Done</button>
       </div>
     </div>
   </div>
 
   <div id="handoffOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card">
+    <div class="modal-card" style="max-width:420px;">
       <h2 id="handoffTitle" class="modal-title">Player 2's Turn</h2>
-      <p id="handoffDesc" class="rules-body">Pass the device so the other player cannot see your hand, then click below when ready.</p>
+      <p id="handoffDesc" class="rules-body">Pass the device so the other player cannot see your hand, then tap below when ready.</p>
       <div class="modal-actions">
         <button id="revealHandBtn" class="btn-primary" type="button">Reveal Hand</button>
       </div>
@@ -869,7 +913,7 @@
   </div>
 
   <div id="winOverlay" class="overlay-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="winTitle">
-    <div class="modal-card">
+    <div class="modal-card" style="max-width:460px;">
       <h2 id="winTitle" class="modal-title">Victory!</h2>
       <p id="winSubtitle" class="rules-body"></p>
       <div id="winSummary" class="win-stats"></div>
@@ -889,24 +933,23 @@
       "use strict";
 
       const MAX_ACTIVE_HAND_CARDS = 6;
-      const RULESETS = {
-        standard:  { id: "standard",  name: "Linear Standard", short: "Linear",   startMin: 16, startSpan: 9,  startHand: 5, playsPerTurn: 1, drawPerTurn: 1, derivMax: 10, hasLastChance: true,  turnSec: 30, chaos: false },
-        chaos:     { id: "chaos",     name: "Chaos Theorem",   short: "Chaos",    startMin: 28, startSpan: 15, startHand: 5, playsPerTurn: 1, drawPerTurn: 1, derivMax: 10, hasLastChance: true,  turnSec: 35, chaos: true  },
-        blitz:     { id: "blitz",     name: "Delta Blitz",     short: "Δ Blitz",  startMin: 10, startSpan: 7,  startHand: 4, playsPerTurn: 1, drawPerTurn: 2, derivMax: 6,  hasLastChance: false, turnSec: 10, chaos: false },
-        overdrive: { id: "overdrive", name: "Chain Rule (2×)", short: "Chain 2×", startMin: 40, startSpan: 25, startHand: 6, playsPerTurn: 2, drawPerTurn: 2, derivMax: 10, hasLastChance: true,  turnSec: 25, chaos: false }
+      const STANDARD_RULESET = {
+        id: "standard",
+        name: "Linear Standard",
+        short: "Linear",
+        startMin: 16,
+        startSpan: 9,
+        startHand: 5,
+        playsPerTurn: 1,
+        drawPerTurn: 1,
+        derivMax: 10,
+        hasLastChance: true,
+        turnSec: 30,
+        chaos: false
       };
-
-      const CHAOS_EVENTS = {
-        tremor:     { sym: "≈", name: "Tremor",        blurb: "Every target shaken ±1…6 (never straight to 0)." },
-        cyclone:    { sym: "⟳", name: "Cyclone",       blurb: "Every player passes their whole hand to the next seat." },
-        curse_rain: { sym: "☂", name: "Curse Rain",    blurb: "Every player gains a ∫ or Δ curse." },
-        amnesty:    { sym: "☮", name: "Amnesty",       blurb: "All curses, shields, blocks & caps cleared." },
-        horizon:    { sym: "⊙", name: "Event Horizon", blurb: "Every target number is halved (rounded)." },
-        famine:     { sym: "✖", name: "Famine",        blurb: "Every player loses 1 random card." },
-        windfall:   { sym: "✦", name: "Windfall",      blurb: "Every player draws 2 bonus cards." },
-        wild_draw:  { sym: "◈", name: "Chaos Draw",    blurb: "A random card effect hits everyone." }
-      };
-      const CHAOS_EVENT_KEYS = Object.keys(CHAOS_EVENTS);
+      const RULESETS = { standard: STANDARD_RULESET };
+      const CHAOS_EVENTS = {};
+      const CHAOS_EVENT_KEYS = [];
 
       function gcd(a, b) {
         a = Math.abs(a); b = Math.abs(b);
@@ -1213,19 +1256,13 @@
         "nuke":  { game: "Chaos Action: drops every player's hand & sealed cards down to 1.", fact: "Resets bloated hands before 6-card Chaos Overflow." }
       };
 
-      function buildDeck(playerCount, rulesetId) {
+      function buildDeck(playerCount) {
         const sets = Math.max(1, Math.min(5, (playerCount || 2) - 1));
-        const overdriveSet = new Set(["triple", "hole", "double"]);
         const deck = [];
         let uid = 1;
         for (const id of Object.keys(CARD_META)) {
           const m = CARD_META[id];
-          if (m.type === "chaos") {
-            if (rulesetId === "chaos" || (rulesetId === "overdrive" && overdriveSet.has(id))) {
-              for (let s = 0; s < sets; s++) deck.push({ uid: uid++, id });
-            }
-            continue;
-          }
+          if (m.type === "chaos") continue;
           for (let s = 0; s < sets; s++) deck.push({ uid: uid++, id });
         }
         for (let i = deck.length - 1; i > 0; i--) {
@@ -1689,6 +1726,24 @@
       }
       function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
+      function renderDifficultyButtons() {
+        const html = ["easy", "normal", "hard"].map((d) =>
+          `<button type="button" class="count-btn ${config.difficulty === d ? "active" : ""}" data-diff="${d}">${capitalize(d)}</button>`
+        ).join("");
+        ["diffGroupDuel", "diffGroupMulti"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.innerHTML = html;
+          el.querySelectorAll("button[data-diff]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              config.difficulty = btn.getAttribute("data-diff");
+              renderDifficultyButtons();
+            });
+          });
+        });
+      }
+      renderDifficultyButtons();
+
       function renderSeatToggles() {
         const grid = document.getElementById("seatGrid");
         grid.innerHTML = config.seats.slice(0, config.playerCount).map((s, idx) => `
@@ -1707,78 +1762,13 @@
       }
       renderSeatToggles();
 
-      function applyChaosEventKind(kind) {
-        const meta = CHAOS_EVENTS[kind];
-        const alive = state.players.filter((p) => !p.finished);
-        let detail = "";
-        if (kind === "tremor") {
-          const parts = [];
-          for (const p of alive) {
-            let shift = (1 + Math.floor(Math.random() * 6)) * (Math.random() < 0.5 ? 1 : -1);
-            let next = addVal(p.value, valFromInt(shift));
-            if (isZero(next)) { shift = -shift; next = addVal(p.value, valFromInt(shift)); }
-            p.value = next;
-            parts.push(`${p.name} ${shift > 0 ? "+" : ""}${shift}`);
-          }
-          detail = parts.join(", ");
-        } else if (kind === "cyclone" && alive.length >= 2) {
-          const hands = alive.map((p) => p.hand);
-          alive.forEach((p, k) => { p.hand = hands[(k - 1 + alive.length) % alive.length]; });
-          detail = "hands rotated";
-        } else if (kind === "curse_rain") {
-          for (const p of alive) {
-            if (!p.integralActive) { p.value = addVal(p.value, valConst("e")); p.integralActive = true; }
-            else if (!p.deltaActive) p.deltaActive = true;
-          }
-          detail = "curses rained down";
-        } else if (kind === "amnesty") {
-          for (const p of alive) {
-            p.integralActive = false; p.limitActive = false; p.deltaActive = false;
-            p.skipNextTurn = false; p.handCapActive = false;
-            if (p.sealedCards.length) { p.hand = p.hand.concat(p.sealedCards); p.sealedCards = []; }
-          }
-          detail = "all effects cleared";
-        } else if (kind === "horizon") {
-          for (const p of alive) {
-            const h = halveValRounded(p.value);
-            if (!isZero(h)) p.value = h;
-          }
-          detail = "all targets halved";
-        } else if (kind === "famine") {
-          for (const p of alive) {
-            if (p.hand.length > 1) {
-              const idx = Math.floor(Math.random() * p.hand.length);
-              state.discardPile.push(p.hand.splice(idx, 1)[0]);
-            }
-          }
-          detail = "lost 1 card";
-        } else if (kind === "windfall") {
-          for (const p of alive) {
-            const pulled = pullCardsFromPiles(state.drawPile, state.discardPile, 2);
-            state.drawPile = pulled.drawPile; state.discardPile = pulled.discardPile;
-            p.hand = p.hand.concat(pulled.drawn);
-          }
-          detail = "+2 cards";
-        } else if (kind === "wild_draw") {
-          const shift = (1 + Math.floor(Math.random() * 4)) * (Math.random() < 0.5 ? 1 : -1);
-          for (const p of alive) {
-            const next = addVal(p.value, valFromInt(shift));
-            if (!isZero(next)) p.value = next;
-          }
-          detail = `everyone ${shift > 0 ? "+" : ""}${shift}`;
-        }
-        state.lastChaosText = `${meta.sym} ${meta.name}: ${meta.blurb}${detail ? ` (${detail})` : ""}`;
-        state.lastLog += ` ${state.lastChaosText}`;
-      }
-
       function startTurnClock() {
         if (turnClockTimer) { clearInterval(turnClockTimer); turnClockTimer = null; }
         const badge = document.getElementById("turnTimerBadge");
         if (!state || state.gameOver || state.awaitingHandoff) { badge.classList.add("hidden"); return; }
         const activeP = state.players[state.turnIdx];
         if (!activeP || activeP.isCPU) { badge.classList.add("hidden"); return; }
-        const rs = RULESETS[state.ruleset];
-        state.turnSecLeft = rs.turnSec;
+        state.turnSecLeft = STANDARD_RULESET.turnSec;
         badge.classList.remove("hidden");
         const paint = () => {
           badge.textContent = `${state.turnSecLeft}s`;
@@ -1801,9 +1791,10 @@
 
       function launchMatch(existingScores = [0, 0], gameNumber = 1) {
         clearPendingTimers();
-        const rs = RULESETS[config.ruleset];
+        config.ruleset = "standard";
+        const rs = STANDARD_RULESET;
         const count = config.format === "duel" ? 2 : config.playerCount;
-        const deck = buildDeck(count, config.ruleset);
+        const deck = buildDeck(count);
         const startVal = valFromInt(rs.startMin + Math.floor(Math.random() * rs.startSpan));
         const players = [];
 
@@ -1819,7 +1810,7 @@
 
         state = {
           format: config.format,
-          ruleset: config.ruleset,
+          ruleset: "standard",
           mode: config.mode,
           difficulty: config.difficulty,
           seriesEnabled: config.format === "duel" && config.series === "bo3",
@@ -1831,19 +1822,16 @@
           turnIdx: 0,
           turnNumber: 1,
           playsLeft: rs.playsPerTurn,
-          chaosCountdown: 4,
-          lastChaosText: "",
           drawPile: deck,
           discardPile: [],
           selectedCardUid: null,
           selectedTargetIdx: 0,
-          lastLog: `${rs.name} started! Target: ${formatValue(startVal)}. Reach 0 to stay safe!`,
+          lastLog: `Linear Standard started! Target: ${formatValue(startVal)}. Reach 0 to stay safe!`,
           toast: null,
           awaitingHandoff: false,
           gameOver: false
         };
 
-        document.body.classList.toggle("chaos-theme", rs.chaos);
         document.getElementById("startScreen").classList.add("hidden");
         document.getElementById("academyScreen").classList.add("hidden");
         document.getElementById("gameScreen").classList.remove("hidden");
@@ -1860,14 +1848,13 @@
       function returnToMenu() {
         clearPendingTimers();
         state = null;
-        document.body.classList.remove("chaos-theme");
         document.getElementById("winOverlay").classList.add("hidden");
         document.getElementById("handoffOverlay").classList.add("hidden");
         document.getElementById("gameScreen").classList.add("hidden");
         document.getElementById("academyScreen").classList.add("hidden");
         document.getElementById("newGameBtn").classList.add("hidden");
         document.getElementById("startScreen").classList.remove("hidden");
-        document.getElementById("metaStatus").textContent = "Offline 43-Card Edition · Max 6 Active Cards";
+        document.getElementById("metaStatus").textContent = "Linear Standard · 32 Cards · Max 6 Active";
         syncBgm();
       }
 
@@ -1991,10 +1978,6 @@
           if (actedPlayer.hand.length > MAX_ACTIVE_HAND_CARDS) {
             const clamped = enforceMaxActiveHand(actedPlayer.hand, state.discardPile, MAX_ACTIVE_HAND_CARDS);
             actedPlayer.hand = clamped.hand; state.discardPile = clamped.discardPile;
-            if (rs.chaos) {
-              state.lastLog += ` ${actedPlayer.name} exceeded 6 cards — Chaos Overflow!`;
-              applyChaosEventKind(CHAOS_EVENT_KEYS[Math.floor(Math.random() * CHAOS_EVENT_KEYS.length)]);
-            }
           }
         }
 
@@ -2010,15 +1993,6 @@
           const winner = state.players.find((p) => !soleLoser || p.idx !== soleLoser.idx);
           finishGame(winner ? winner.idx : null, soleLoser, tied.map((p) => p.idx), `Draw pile emptied! ${soleLoser ? soleLoser.name : "Tied players"} finished farthest from 0.`, state.players.length === 2 && tied.length === 2);
           render(); return;
-        }
-
-        // Scheduled Chaos Shift every 4 turns
-        if (rs.chaos) {
-          state.chaosCountdown -= 1;
-          if (state.chaosCountdown <= 0) {
-            state.chaosCountdown = 4;
-            applyChaosEventKind(CHAOS_EVENT_KEYS[Math.floor(Math.random() * CHAOS_EVENT_KEYS.length)]);
-          }
         }
 
         state.selectedCardUid = null;
@@ -2121,10 +2095,6 @@
             }
           }
           state.lastLog = `${active.name} played ${CARD_META[card.id].sym} (${action.desc}) on ${target === active ? "Self" : target.name}: ${beforeStr} → ${formatValue(target.value)}.`;
-          if (action.triggerEvent) {
-            const evKind = action.triggerEvent === "random" ? CHAOS_EVENT_KEYS[Math.floor(Math.random() * CHAOS_EVENT_KEYS.length)] : action.triggerEvent;
-            applyChaosEventKind(evKind);
-          }
         }
         clearToast(); sfxPlay();
         speakMove(`${active.name} played ${CARD_META[card.id].name}`);
@@ -2200,16 +2170,125 @@
       }
 
       function esc(str) { return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-      function formatStatusTags(t) {
-        const tags = [];
-        if (t.skipNextTurn) tags.push("∅ Turn Blocked");
-        if (t.handCapActive) tags.push("⊂ Hand Capped (2)");
-        if (t.doubleTurnNext) tags.push("⏩ 2× Next Turn");
-        if (t.integralActive) tags.push("∫ Curse (+e · blocks d/dx)");
-        if (t.limitActive) tags.push("lim Shield (blocks ×2/x²/x³/×3)");
-        if (t.deltaActive) tags.push("Δ ×2 Curse (2× next number)");
-        return tags.length ? tags.join(" · ") : "No active effects";
+
+      function renderStatusChips(t) {
+        const chips = [];
+        if (t.skipNextTurn) chips.push(`<span class="status-chip block">∅ Skip</span>`);
+        if (t.handCapActive) chips.push(`<span class="status-chip block">⊂ Cap 2</span>`);
+        if (t.integralActive) chips.push(`<span class="status-chip curse">∫ +e Curse</span>`);
+        if (t.limitActive) chips.push(`<span class="status-chip shield">lim Shield</span>`);
+        if (t.deltaActive) chips.push(`<span class="status-chip curse">Δ ×2</span>`);
+        return chips.join("");
       }
+
+      function scoreAction(act, targetValue, targetIntegralActive, isSelfTarget, targetLimitActive, targetDeltaActive, actorValue) {
+        if (!act.legal || !act.nextVal) return Number.NEGATIVE_INFINITY;
+        if (act.isSwapTargets) {
+          if (!actorValue) return 0;
+          return distanceToZero(actorValue) - distanceToZero(targetValue);
+        }
+        if (act.nextSkipTurn) return isSelfTarget ? -5 : 3.5;
+        if (act.nextHandCap) return isSelfTarget ? -5 : 3.0;
+        if (isZero(act.nextVal)) return isSelfTarget ? 1000000 : -1000000;
+
+        const curDist = distanceToZero(targetValue);
+        const nextDist = distanceToZero(act.nextVal);
+        const deltaDist = nextDist - curDist;
+        let score = isSelfTarget ? -deltaDist : deltaDist;
+
+        const losesCurse = targetIntegralActive && act.nextInteg === false;
+        if (losesCurse) score += isSelfTarget ? 2.5 : -3.5;
+
+        const gainsCurse = !targetIntegralActive && act.nextInteg === true;
+        if (gainsCurse) score += isSelfTarget ? -2.0 : 2.0;
+
+        const losesLimit = targetLimitActive && act.nextLimit === false;
+        if (losesLimit) score += isSelfTarget ? -0.5 : 1.0;
+
+        const gainsLimit = !targetLimitActive && act.nextLimit === true;
+        if (gainsLimit) score += isSelfTarget ? 1.5 : -0.5;
+
+        const gainsDelta = !targetDeltaActive && act.nextDelta === true;
+        if (gainsDelta) score += isSelfTarget ? 1.0 : 0;
+
+        const gainsImag = !hasImaginary(targetValue) && hasImaginary(act.nextVal);
+        const losesImag = hasImaginary(targetValue) && !hasImaginary(act.nextVal);
+        if (gainsImag) score += isSelfTarget ? -0.4 : 0.4;
+        else if (losesImag) score += isSelfTarget ? 0.4 : -0.4;
+
+        const gainsIrr = !hasIrrational(targetValue) && hasIrrational(act.nextVal);
+        const losesIrr = hasIrrational(targetValue) && !hasIrrational(act.nextVal);
+        if (gainsIrr) score += isSelfTarget ? -0.25 : 0.25;
+        else if (losesIrr) score += isSelfTarget ? 0.25 : -0.25;
+
+        return score;
+      }
+
+      function getActionTones(actions, targetValue, targetIntegralActive, isSelfTarget, targetLimitActive, targetDeltaActive, actorValue) {
+        const scores = actions.map((act) =>
+          scoreAction(act, targetValue, targetIntegralActive, isSelfTarget, Boolean(targetLimitActive), Boolean(targetDeltaActive), actorValue)
+        );
+        const legalScores = scores.filter((s) => Number.isFinite(s));
+        const maxLegal = legalScores.length > 0 ? Math.max(...legalScores) : 0;
+        const minLegal = legalScores.length > 0 ? Math.min(...legalScores) : 0;
+        const eps = 1e-6;
+
+        return actions.map((act, idx) => {
+          if (!act.legal || !act.nextVal) {
+            return { tone: "blocked", cls: "tone-blocked", hint: act.reason || "Illegal play" };
+          }
+          const score = scores[idx];
+          if (act.isSwapTargets) {
+            if (score > eps) return { tone: "best", cls: "tone-best", hint: "Good — swaps your target for one closer to 0" };
+            if (score < -eps) return { tone: "worst", cls: "tone-worst", hint: "Bad — gives away a target closer to 0" };
+            return { tone: "neutral", cls: "tone-neutral", hint: "Swaps targets of equal distance from 0" };
+          }
+          if (act.nextSkipTurn) return { tone: "best", cls: "tone-best", hint: "Blocks this opponent's next turn" };
+          if (act.nextHandCap) return { tone: "best", cls: "tone-best", hint: "Reduces this opponent to 2 cards until their next turn" };
+
+          const hitsZero = isZero(act.nextVal);
+          const losesCurse = targetIntegralActive && act.nextInteg === false;
+          if (hitsZero) {
+            const tone = isSelfTarget ? "best" : "worst";
+            return {
+              tone,
+              cls: `tone-${tone}`,
+              hint: isSelfTarget ? "Reaches exact 0 — makes you safe!" : "Reaches exact 0 — makes this opponent safe!"
+            };
+          }
+          if (Math.abs(score) <= eps) {
+            return { tone: "neutral", cls: "tone-neutral", hint: "Same distance from 0" };
+          }
+          const gainsImag = !hasImaginary(targetValue) && hasImaginary(act.nextVal);
+          const losesImag = hasImaginary(targetValue) && !hasImaginary(act.nextVal);
+          const losesIrr = hasIrrational(targetValue) && !hasIrrational(act.nextVal);
+          const sameDist = Math.abs(distanceToZero(act.nextVal) - distanceToZero(targetValue)) <= eps;
+
+          if (score > eps) {
+            const tone = score >= maxLegal - eps ? "best" : "good";
+            return {
+              tone,
+              cls: `tone-${tone}`,
+              hint: losesCurse && isSelfTarget ? "Good — lifts your ∫ curse & irrationals"
+                : sameDist && gainsImag && !isSelfTarget ? "Good — forces opponent into imaginary i"
+                : losesImag && isSelfTarget ? "Good — returns your target to real numbers"
+                : losesIrr && isSelfTarget ? "Good — clears irrationals & moves closer to 0"
+                : isSelfTarget ? "Good — moves your target closer to 0"
+                : "Good — pushes opponent farther from 0"
+            };
+          }
+          const tone = score <= minLegal + eps ? "worst" : "bad";
+          return {
+            tone,
+            cls: `tone-${tone}`,
+            hint: losesCurse && !isSelfTarget ? "Bad — lifts opponent's ∫ curse & irrationals"
+              : sameDist && gainsImag && isSelfTarget ? "Caution — introduces imaginary i"
+              : isSelfTarget ? "Bad — moves your target farther from 0"
+              : "Bad — moves opponent closer to 0"
+          };
+        });
+      }
+
       function renderCardHTML(card, selectable, isSelected) {
         const m = CARD_META[card.id];
         const typeLabel = m.type === "operator" ? "Operation" : capitalize(m.type);
@@ -2220,17 +2299,16 @@
         if (!state || !state.toast) { el.classList.add("hidden"); el.textContent = ""; }
         else { el.textContent = state.toast; el.className = "toast-banner"; }
       }
-      function renderActionsBar(containerEl, activePlayer, targetPlayer, prefix, isOppStyle) {
-        if (state.gameOver || activePlayer.isCPU || state.selectedCardUid === null) { containerEl.classList.add("hidden"); containerEl.innerHTML = ""; return; }
+      function renderActionsInto(containerEl, activePlayer, targetPlayer) {
         const card = activePlayer.hand.find((c) => c.uid === state.selectedCardUid);
-        if (!card) { containerEl.classList.add("hidden"); containerEl.innerHTML = ""; return; }
-        const isSelf = !isOppStyle && targetPlayer.idx === activePlayer.idx;
+        if (!card) { containerEl.innerHTML = ""; return; }
+        const isSelf = targetPlayer.idx === activePlayer.idx;
         const actions = getCardActionsForTarget(card.id, activePlayer, targetPlayer, isSelf, state.ruleset);
-        containerEl.classList.remove("hidden");
-        containerEl.innerHTML = `<span class="pile-label">${esc(prefix)}</span>` + actions.map((act, i) => {
-          const preview = act.legal ? (act.chaosRoll ? "±1…15" : formatValue(act.nextVal)) : "Blocked";
-          const cls = act.legal ? (isOppStyle ? "action-btn opp-action" : "action-btn") : "action-btn blocked-btn";
-          return `<button type="button" class="${cls}" data-act-idx="${i}"><span>${esc(act.label)}</span><span class="preview-tag">${act.isSwapTargets ? "⇄" : "→"} ${esc(preview)}</span></button>`;
+        const tones = getActionTones(actions, targetPlayer.value, targetPlayer.integralActive, isSelf, targetPlayer.limitActive, targetPlayer.deltaActive, activePlayer.value);
+        containerEl.innerHTML = actions.map((act, i) => {
+          const t = tones[i];
+          const preview = act.legal ? formatValue(act.nextVal) : "Blocked";
+          return `<button type="button" class="action-btn ${t.cls}" data-act-idx="${i}" title="${esc(t.hint)}"><span>${esc(act.label)}</span><span class="preview-tag">${act.isSwapTargets ? "⇄" : "→"} ${esc(preview)}</span></button>`;
         }).join("");
         containerEl.querySelectorAll("button[data-act-idx]").forEach((btn) => {
           btn.addEventListener("click", () => executePlay(card.uid, targetPlayer.idx, actions[Number(btn.getAttribute("data-act-idx"))]));
@@ -2245,15 +2323,8 @@
 
       function render() {
         if (!state) return;
-        const rs = RULESETS[state.ruleset];
         const isMulti = state.format === "multi";
-        document.getElementById("metaStatus").textContent = `${rs.short} · ${isMulti ? `${state.players.length}P` : (state.mode === "cpu" ? "Duel vs CPU" : "2P Duel")} · T${state.turnNumber}${state.playsLeft > 1 ? ` (${state.playsLeft} plays)` : ""}`;
-
-        const chaosBanner = document.getElementById("chaosBanner");
-        if (rs.chaos && !state.gameOver) {
-          chaosBanner.classList.remove("hidden");
-          chaosBanner.innerHTML = `<strong>Chaos Shift in ${state.chaosCountdown} ${state.chaosCountdown === 1 ? "turn" : "turns"} · 6-card limit</strong><span>${esc(state.lastChaosText || "Every 4 turns")}</span>`;
-        } else chaosBanner.classList.add("hidden");
+        document.getElementById("metaStatus").textContent = `Linear Standard · ${isMulti ? `${state.players.length}P` : (state.mode === "cpu" ? "Duel vs CPU" : "2P Duel")} · Turn ${state.turnNumber}`;
 
         document.getElementById("oppZone").classList.toggle("hidden", isMulti);
         document.getElementById("multiSection").classList.toggle("hidden", !isMulti);
@@ -2262,6 +2333,9 @@
         const bottomIdx = isMulti ? getDisplayedMultiIdx() : (state.mode === "cpu" ? 0 : state.turnIdx);
         const bottomP = state.players[bottomIdx];
         const canInteract = !state.gameOver && !activeP.isCPU && !activeP.finished && state.turnIdx === bottomIdx && !state.awaitingHandoff;
+        const selectedCard = canInteract && state.selectedCardUid !== null
+          ? bottomP.hand.find((c) => c.uid === state.selectedCardUid) || null
+          : null;
 
         document.getElementById("drawCount").textContent = String(state.drawPile.length);
         const discardEl = document.getElementById("discardCardSlot");
@@ -2269,35 +2343,56 @@
         document.getElementById("lastMoveLog").textContent = state.lastLog;
         renderToast();
 
+        const dockHint = document.getElementById("actionDockHint");
+        const dockGrid = document.getElementById("actionDockGrid");
+        const selfBox = document.getElementById("selfActionsBox");
+        const oppBox = document.getElementById("oppActionsBox");
+        const multiBox = document.getElementById("multiActionsBox");
+
         if (!isMulti) {
           const topIdx = 1 - bottomIdx, topP = state.players[topIdx];
           document.getElementById("oppName").textContent = topP.name;
-          document.getElementById("oppCardsCount").textContent = state.turnIdx === topIdx ? "Thinking…" : `${topP.hand.length}/6 cards`;
+          document.getElementById("oppPips").innerHTML = topP.hand.map(() => `<span class="mini-pip"></span>`).join("");
+          document.getElementById("oppCardsCount").textContent = state.turnIdx === topIdx ? "Thinking…" : `${topP.hand.length}/6`;
           const oppSb = document.getElementById("oppScoreBadge"), selfSb = document.getElementById("selfScoreBadge");
           if (state.seriesEnabled) {
             oppSb.classList.remove("hidden"); selfSb.classList.remove("hidden");
             oppSb.textContent = `G${state.gameNumber} · ${state.seriesScores[topIdx]}W`;
             selfSb.textContent = `${state.seriesScores[bottomIdx]}W`;
           } else { oppSb.classList.add("hidden"); selfSb.classList.add("hidden"); }
-          document.getElementById("oppStatusTags").textContent = formatStatusTags(topP);
+          document.getElementById("oppStatusTags").innerHTML = renderStatusChips(topP);
           document.getElementById("oppValue").textContent = formatValue(topP.value);
           const oppApprox = formatApprox(topP.value), oppApproxEl = document.getElementById("oppApprox");
           oppApproxEl.textContent = oppApprox; oppApproxEl.classList.toggle("hidden", !oppApprox);
           document.getElementById("oppZone").classList.toggle("active-turn", state.turnIdx === topIdx);
-          document.getElementById("oppHandEl").innerHTML = topP.hand.map(() => `<div class="card-back" aria-hidden="true">∑</div>`).join("");
-          document.getElementById("multiActions").classList.add("hidden");
-          renderActionsBar(document.getElementById("selfActions"), activeP, bottomP, "On Your Number:", false);
-          renderActionsBar(document.getElementById("oppActions"), activeP, topP, `On ${topP.name}:`, true);
           document.getElementById("skipHandoffWrap").classList.toggle("hidden", state.mode !== "pvp");
+
+          multiBox.classList.add("hidden");
+          if (selectedCard) {
+            const m = CARD_META[selectedCard.id];
+            dockHint.innerHTML = `Selected <strong>${esc(m.sym)} ${esc(m.name)}</strong> · Choose a play or discard:`;
+            dockGrid.classList.remove("hidden");
+            selfBox.classList.remove("hidden");
+            oppBox.classList.remove("hidden");
+            document.getElementById("selfActionsLabel").textContent = `On Your Target (${formatValue(bottomP.value)})`;
+            document.getElementById("oppActionsLabel").textContent = `On ${topP.name} (${formatValue(topP.value)})`;
+            renderActionsInto(document.getElementById("selfActions"), activeP, bottomP);
+            renderActionsInto(document.getElementById("oppActions"), activeP, topP);
+          } else {
+            dockHint.textContent = canInteract ? "Tap a card below to preview actions (green = good, red = bad)." : `${activeP.name} is taking their turn…`;
+            dockGrid.classList.add("hidden");
+            selfBox.classList.add("hidden");
+            oppBox.classList.add("hidden");
+          }
         } else {
           document.getElementById("oppScoreBadge").classList.add("hidden");
           document.getElementById("selfScoreBadge").classList.add("hidden");
           const grid = document.getElementById("multiTargetsGrid");
           grid.innerHTML = state.players.map((p) => {
             const isTurn = p.idx === state.turnIdx && !p.finished;
-            const isSel = !p.finished && canInteract && state.selectedCardUid !== null && state.selectedTargetIdx === p.idx;
+            const isSel = !p.finished && canInteract && state.selectedTargetIdx === p.idx;
             const approx = formatApprox(p.value);
-            return `<button type="button" class="multi-target-card ${p.finished ? "safe-player" : (isSel ? "selected-target" : (isTurn ? "active-turn" : ""))}" data-pidx="${p.idx}" ${p.finished ? "disabled" : ""}><div class="multi-card-top"><span>${esc(p.name)}</span><span class="turn-note">${esc(p.finished ? `Safe (#${p.finishOrder})` : `${p.hand.length}/6 cards`)}</span></div><div class="multi-card-valbox"><span class="target-value">${esc(formatValue(p.value))}</span>${approx ? `<span class="target-approx">${esc(approx)}</span>` : ""}</div><div class="multi-card-foot"><span>${esc(p.finished ? "Zeroed — Safe" : formatStatusTags(p))}</span></div></button>`;
+            return `<button type="button" class="multi-target-card ${p.finished ? "safe-player" : (isSel ? "selected-target" : (isTurn ? "active-turn" : ""))}" data-pidx="${p.idx}" ${p.finished ? "disabled" : ""}><div class="multi-card-top"><span>${esc(p.name)}</span><span class="turn-note">${esc(p.finished ? `Safe #${p.finishOrder}` : `${p.hand.length}/6`)}</span></div><div class="multi-card-valbox"><span class="target-value">${esc(formatValue(p.value))}</span>${approx ? `<span class="target-approx">${esc(approx)}</span>` : ""}</div><div class="multi-card-foot">${p.finished ? `<span class="status-chip">Zeroed</span>` : renderStatusChips(p)}</div></button>`;
           }).join("");
           grid.querySelectorAll("button[data-pidx]").forEach((btn) => {
             btn.addEventListener("click", () => {
@@ -2306,16 +2401,32 @@
               state.selectedTargetIdx = pIdx; clearToast(); render();
             });
           });
-          document.getElementById("selfActions").classList.add("hidden");
-          document.getElementById("oppActions").classList.add("hidden");
-          const targetP = state.players[state.selectedTargetIdx] || activeP;
-          renderActionsBar(document.getElementById("multiActions"), activeP, targetP, targetP.idx === activeP.idx ? `On Your Target:` : `On ${targetP.name}:`, targetP.idx !== activeP.idx);
+
+          dockGrid.classList.add("hidden");
+          selfBox.classList.add("hidden");
+          oppBox.classList.add("hidden");
+          const targetP = state.players[state.selectedTargetIdx] && !state.players[state.selectedTargetIdx].finished
+            ? state.players[state.selectedTargetIdx]
+            : activeP;
+
+          if (selectedCard) {
+            const m = CARD_META[selectedCard.id];
+            dockHint.innerHTML = `Selected <strong>${esc(m.sym)} ${esc(m.name)}</strong> · Tap any player card above to switch target:`;
+            multiBox.classList.remove("hidden");
+            document.getElementById("multiActionsLabel").textContent = targetP.idx === activeP.idx
+              ? `On Your Target (${formatValue(targetP.value)})`
+              : `On ${targetP.name} (${formatValue(targetP.value)})`;
+            renderActionsInto(document.getElementById("multiActions"), activeP, targetP);
+          } else {
+            dockHint.textContent = canInteract ? "Tap a card below & any player above to preview actions." : `${activeP.name} is taking their turn…`;
+            multiBox.classList.add("hidden");
+          }
           document.getElementById("skipHandoffWrap").classList.toggle("hidden", state.players.filter((p) => !p.isCPU && !p.finished).length < 2);
         }
 
         document.getElementById("selfName").textContent = `${bottomP.name} (${bottomP.hand.length}/6)`;
-        document.getElementById("selfTurnBadge").textContent = state.turnIdx === bottomIdx ? (state.playsLeft > 1 ? `Your Turn (${state.playsLeft} plays left)` : "Your Turn") : `${activeP.name}'s Turn`;
-        document.getElementById("selfStatusTags").textContent = formatStatusTags(bottomP);
+        document.getElementById("selfTurnBadge").textContent = state.turnIdx === bottomIdx ? "Your Turn" : `${activeP.name}'s Turn`;
+        document.getElementById("selfStatusTags").innerHTML = renderStatusChips(bottomP);
         document.getElementById("selfValue").textContent = formatValue(bottomP.value);
         const selfApprox = formatApprox(bottomP.value), selfApproxEl = document.getElementById("selfApprox");
         selfApproxEl.textContent = selfApprox; selfApproxEl.classList.toggle("hidden", !selfApprox);
@@ -2334,8 +2445,8 @@
         document.getElementById("discardPassBtn").disabled = !(canInteract && state.selectedCardUid !== null);
       }
 
-      // ==================== CARD ACADEMY (OFFLINE) ====================
-      const ACADEMY_IDS = Object.keys(CARD_META);
+      // ==================== CARD ACADEMY (OFFLINE STANDARD) ====================
+      const ACADEMY_IDS = Object.keys(CARD_META).filter((id) => CARD_META[id].type !== "chaos");
       let acadState = { mode: null, cardIdx: 0, quiz: [], qIdx: 0, score: 0, answered: false, picked: null };
 
       function loadMastered() {
@@ -2490,19 +2601,12 @@
           document.getElementById("startBtn").textContent = config.format === "academy" ? "Open Card Academy" : "Start Match";
         });
       });
-      document.querySelectorAll("#rulesetGroup .choice-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll("#rulesetGroup .choice-btn").forEach((b) => b.classList.remove("active", "chaos-active"));
-          config.ruleset = btn.getAttribute("data-ruleset");
-          btn.classList.add(config.ruleset === "chaos" ? "chaos-active" : "active");
-          document.body.classList.toggle("chaos-theme", config.ruleset === "chaos");
-        });
-      });
       document.querySelectorAll("#modeGroup .choice-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           document.querySelectorAll("#modeGroup .choice-btn").forEach((b) => b.classList.remove("active"));
           btn.classList.add("active");
           config.mode = btn.getAttribute("data-mode");
+          document.getElementById("duelDiffWrap").classList.toggle("hidden", config.mode !== "cpu");
         });
       });
       document.querySelectorAll("#duelSeriesRow .count-btn").forEach((btn) => {
@@ -2518,13 +2622,6 @@
           btn.classList.add("active");
           config.playerCount = Number(btn.getAttribute("data-count"));
           renderSeatToggles();
-        });
-      });
-      document.querySelectorAll("#diffGroup .count-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll("#diffGroup .count-btn").forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-          config.difficulty = btn.getAttribute("data-diff");
         });
       });
       document.querySelectorAll("[data-howto-tab]").forEach((btn) => {
