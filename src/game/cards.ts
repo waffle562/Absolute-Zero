@@ -7,6 +7,7 @@ import {
   computePow2Val,
   computeSqrtRounded,
   distanceToZero,
+  divByConstExact,
   evalParts,
   halveValRounded,
   hasImaginary,
@@ -16,6 +17,8 @@ import {
   isZero,
   type MathValue,
   mulVal,
+  powEInt,
+  realPartVal,
   roundNearestInt,
   scaleVal,
   stripIrrationals,
@@ -123,9 +126,9 @@ export const CARD_META: Record<string, CardDef> = {
   '3': { id: '3', sym: '3', name: 'Three', type: 'number', hint: '+3 or -3', intVal: 3 },
   '5': { id: '5', sym: '5', name: 'Five', type: 'number', hint: '+5 or -5', intVal: 5 },
   '8': { id: '8', sym: '8', name: 'Eight', type: 'number', hint: '+8 or -8', intVal: 8 },
-  r2: { id: 'r2', sym: '√2', name: 'Root Two', type: 'number', hint: '+√2 or -√2', constKey: 'r2' },
-  e: { id: 'e', sym: 'e', name: "Euler's e", type: 'number', hint: '+e or -e', constKey: 'e' },
-  pi: { id: 'pi', sym: 'π', name: 'Pi', type: 'number', hint: '+π or -π', constKey: 'pi' },
+  r2: { id: 'r2', sym: '√2', name: 'Root Two', type: 'number', hint: '±√2, ×√2, or ÷√2', constKey: 'r2' },
+  e: { id: 'e', sym: 'e', name: "Euler's e", type: 'number', hint: '±e, ×e, eˣ (0–5), or ÷e', constKey: 'e' },
+  pi: { id: 'pi', sym: 'π', name: 'Pi', type: 'number', hint: '±π, ×π, ×π/2, or ÷π', constKey: 'pi' },
   mul2: { id: 'mul2', sym: '×2', name: 'Double', type: 'operator', hint: 'Multiply by 2' },
   div2: { id: 'div2', sym: '÷2', name: 'Halve', type: 'operator', hint: 'Divide by 2 (rounds)' },
   sq: { id: 'sq', sym: 'x²', name: 'Square Power', type: 'operator', hint: 'Square target (x²)' },
@@ -146,7 +149,7 @@ export const CARD_META: Record<string, CardDef> = {
   sin: { id: 'sin', sym: 'sin', name: 'Sine', type: 'trig', hint: 'sin(kπ)=0; snaps ±1 (+3 in Chaos)' },
   cos: { id: 'cos', sym: 'cos', name: 'Cosine', type: 'trig', hint: 'cos(π/2)=0; snaps ±1 (+3 in Chaos)' },
   deriv: { id: 'deriv', sym: 'd/dx', name: 'Derivative', type: 'calculus', hint: '0 if |z|≤10; lifts ∫ curse' },
-  i: { id: 'i', sym: 'i', name: 'Imaginary i', type: 'complex', hint: '+i, -i, ×i, ×(-i), or ×i² (−z)', constKey: 'i' },
+  i: { id: 'i', sym: 'i', name: 'Imaginary i', type: 'complex', hint: '±i, ×i, ×(−i), ×2i, ×i², Re(z)', constKey: 'i' },
   integ: { id: 'integ', sym: '∫', name: 'Integral Curse', type: 'calculus', hint: 'Curses +e; blocks d/dx finish' },
   lim: { id: 'lim', sym: 'lim', name: 'Limit Shield', type: 'calculus', hint: '1 step to 0; blocks ×2 & x²' },
   nabla: { id: 'nabla', sym: '∇', name: 'Nabla Purge', type: 'calculus', hint: 'Purges curses/lim+÷2; 0 if |z|≤5' },
@@ -172,6 +175,24 @@ export function isChaosCard(cardId: string): boolean {
 }
 
 export const DERIV_MAX_DIST = 10;
+export const MAX_ACTIVE_HAND_CARDS = 6;
+
+export function enforceMaxActiveHand(
+  hand: CardInstance[],
+  discardPile: CardInstance[],
+  maxCards = MAX_ACTIVE_HAND_CARDS
+): { hand: CardInstance[]; discardPile: CardInstance[]; trimmed: CardInstance[] } {
+  if (hand.length <= maxCards) {
+    return { hand, discardPile, trimmed: [] };
+  }
+  const kept = hand.slice(0, maxCards);
+  const trimmed = hand.slice(maxCards);
+  return {
+    hand: kept,
+    discardPile: [...discardPile, ...trimmed],
+    trimmed,
+  };
+}
 
 export function getDeckSetCount(playerCount = 2): number {
   const safePlayers = Math.max(2, Math.min(6, playerCount));
@@ -310,7 +331,7 @@ export function getCardActionsForTarget(
     if (meta.constKey && meta.constKey !== 'i') {
       const cVal = scaleVal(valConst(meta.constKey), mult, 1);
       const symLabel = mult > 1 ? `2${meta.sym}` : meta.sym;
-      return [1, -1].map((sign) => {
+      const options: ActionOption[] = [1, -1].map((sign) => {
         const label = `${sign > 0 ? '+' : '-'} ${symLabel}${mult > 1 ? ' (Δ×2)' : ''}`;
         const nextVal = sign > 0 ? addVal(v, cVal) : subVal(v, cVal);
         return {
@@ -324,21 +345,156 @@ export function getCardActionsForTarget(
           desc: `${sign > 0 ? '+' : '-'}${symLabel}${mult > 1 ? ' (Δ×2)' : ''}`,
         };
       });
+
+      if (meta.constKey === 'r2') {
+        if (isZero(v)) {
+          options.push(
+            { label: '× √2', legal: false, reason: 'Illegal play: 0 × √2 is still 0.' },
+            { label: '÷ √2', legal: false, reason: 'Illegal play: 0 ÷ √2 is still 0.' }
+          );
+        } else {
+          const mulR2 = mulVal(v, valConst('r2'));
+          const divR2 = divByConstExact(v, 'r2')!;
+          options.push(
+            {
+              label: '× √2',
+              legal: checkSafePoly(mulR2),
+              reason: 'Illegal play: Expression too complex.',
+              nextVal: mulR2,
+              nextInteg: target.integralActive,
+              nextLimit: hasLimit,
+              nextDelta: hasDelta,
+              desc: '×√2',
+            },
+            {
+              label: '÷ √2',
+              legal: checkSafePoly(divR2),
+              reason: 'Illegal play: Expression too complex.',
+              nextVal: divR2,
+              nextInteg: target.integralActive,
+              nextLimit: hasLimit,
+              nextDelta: hasDelta,
+              desc: '÷√2',
+            }
+          );
+        }
+      } else if (meta.constKey === 'e') {
+        if (isZero(v)) {
+          options.push({ label: '× e', legal: false, reason: 'Illegal play: 0 × e is still 0.' });
+        } else {
+          const mulE = mulVal(v, valConst('e'));
+          options.push({
+            label: '× e',
+            legal: checkSafePoly(mulE),
+            reason: 'Illegal play: Expression too complex.',
+            nextVal: mulE,
+            nextInteg: target.integralActive,
+            nextLimit: hasLimit,
+            nextDelta: hasDelta,
+            desc: '×e',
+          });
+        }
+
+        const nInt = isInteger(v) ? (v.terms[0]?.num ?? 0) : null;
+        const expE = nInt !== null ? powEInt(nInt) : null;
+        if (expE) {
+          options.push({
+            label: `e^(${nInt})`,
+            legal: checkSafePoly(expE),
+            reason: 'Illegal play: Expression too complex.',
+            nextVal: expE,
+            nextInteg: target.integralActive,
+            nextLimit: hasLimit,
+            nextDelta: hasDelta,
+            desc: `e^${nInt}`,
+          });
+        } else {
+          options.push({
+            label: 'eˣ',
+            legal: false,
+            reason: 'Illegal play: eˣ requires a real integer from 0 to 5.',
+          });
+        }
+
+        const divE = divByConstExact(v, 'e');
+        if (divE) {
+          options.push({
+            label: '÷ e',
+            legal: checkSafePoly(divE),
+            reason: 'Illegal play: Expression too complex.',
+            nextVal: divE,
+            nextInteg: target.integralActive,
+            nextLimit: hasLimit,
+            nextDelta: hasDelta,
+            desc: '÷e',
+          });
+        }
+      } else if (meta.constKey === 'pi') {
+        if (isZero(v)) {
+          options.push(
+            { label: '× π', legal: false, reason: 'Illegal play: 0 × π is still 0.' },
+            { label: '× π/2', legal: false, reason: 'Illegal play: 0 × π/2 is still 0.' }
+          );
+        } else {
+          const mulPi = mulVal(v, valConst('pi'));
+          const mulHalfPi = scaleVal(mulPi, 1, 2);
+          options.push(
+            {
+              label: '× π',
+              legal: checkSafePoly(mulPi),
+              reason: 'Illegal play: Expression too complex.',
+              nextVal: mulPi,
+              nextInteg: target.integralActive,
+              nextLimit: hasLimit,
+              nextDelta: hasDelta,
+              desc: '×π',
+            },
+            {
+              label: '× π/2',
+              legal: checkSafePoly(mulHalfPi),
+              reason: 'Illegal play: Expression too complex.',
+              nextVal: mulHalfPi,
+              nextInteg: target.integralActive,
+              nextLimit: hasLimit,
+              nextDelta: hasDelta,
+              desc: '×π/2',
+            }
+          );
+        }
+
+        const divPi = divByConstExact(v, 'pi');
+        if (divPi) {
+          options.push({
+            label: '÷ π',
+            legal: checkSafePoly(divPi),
+            reason: 'Illegal play: Expression too complex.',
+            nextVal: divPi,
+            nextInteg: target.integralActive,
+            nextLimit: hasLimit,
+            nextDelta: hasDelta,
+            desc: '÷π',
+          });
+        }
+      }
+
+      return options;
     }
   }
 
   if (cardId === 'i') {
     const iVal = valConst('i');
     const negIVal = scaleVal(iVal, -1, 1);
-    const modes: Array<{ key: '+' | '-' | '×' | '×-' | 'neg'; label: string; desc: string }> = [
+    const twoIVal = scaleVal(iVal, 2, 1);
+    const modes: Array<{ key: '+' | '-' | '×' | '×-' | '×2i' | 'neg'; label: string; desc: string }> = [
       { key: '+', label: '+ i', desc: '+i' },
       { key: '-', label: '- i', desc: '-i' },
       { key: '×', label: '× i (90°)', desc: '×i' },
       { key: '×-', label: '× (−i) (−90°)', desc: '×(-i)' },
+      { key: '×2i', label: '× 2i (Surge)', desc: '×2i' },
       { key: 'neg', label: '× i² (−z)', desc: '×i² (-z)' },
     ];
-    return modes.map((m) => {
-      if ((m.key === '×' || m.key === '×-' || m.key === 'neg') && isZero(v)) {
+    const options: ActionOption[] = modes.map((m) => {
+      if ((m.key === '×' || m.key === '×-' || m.key === '×2i' || m.key === 'neg') && isZero(v)) {
         return { label: m.label, legal: false, reason: `Illegal play: 0 ${m.desc} is still 0.` };
       }
       const nextVal =
@@ -350,6 +506,8 @@ export function getCardActionsForTarget(
           ? mulVal(v, iVal)
           : m.key === '×-'
           ? mulVal(v, negIVal)
+          : m.key === '×2i'
+          ? mulVal(v, twoIVal)
           : scaleVal(v, -1, 1);
       return {
         label: m.label,
@@ -362,6 +520,22 @@ export function getCardActionsForTarget(
         desc: m.desc,
       };
     });
+
+    if (hasImaginary(v) && v.terms.some((t) => t.i === 0)) {
+      const reOnly = realPartVal(v);
+      options.push({
+        label: 'Re(z) (Drop i)',
+        legal: checkSafePoly(reOnly),
+        reason: 'Illegal play: Expression too complex.',
+        nextVal: reOnly,
+        nextInteg: target.integralActive,
+        nextLimit: hasLimit,
+        nextDelta: hasDelta,
+        desc: 'Re(z)',
+      });
+    }
+
+    return options;
   }
 
   if (cardId === 'mul2') {
@@ -1369,6 +1543,8 @@ function pickLeastUsefulDiscardCardUid(
       card.id === 'i'
     ) {
       keepBonus = 9;
+    } else if (card.id === 'r2' || card.id === 'e' || card.id === 'pi') {
+      keepBonus = 8;
     } else if (card.id === 'sigma' && getHandIntSum(cpu.hand) === 0) {
       keepBonus = -15;
     } else if (CARD_META[card.id]?.type === 'chaos') {
@@ -1898,6 +2074,15 @@ export function resolveChaosHandOverflow(
       }
     }
     if (!anyOverflow) break;
+  }
+
+  for (let i = 0; i < players.length; i++) {
+    const owner = players[i];
+    if (!owner.finished && owner.hand.length > CHAOS_HAND_LIMIT) {
+      const clamped = enforceMaxActiveHand(owner.hand, discardPile, CHAOS_HAND_LIMIT);
+      players[i] = { ...owner, hand: clamped.hand };
+      discardPile = clamped.discardPile;
+    }
   }
 
   return { players, drawPile, discardPile, logs };

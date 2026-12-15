@@ -465,7 +465,7 @@ export default function RefluxRouletteView({
   }).length;
 
   return (
-    <main className="relative z-10 flex-1 min-h-0 overflow-y-auto sm:overflow-visible w-full max-w-[980px] mx-auto px-2 sm:px-6 py-1.5 sm:py-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col justify-between sm:justify-start gap-2 sm:gap-3.5">
+    <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain w-full max-w-[980px] mx-auto px-2 sm:px-6 py-1.5 sm:py-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col justify-start gap-2 sm:gap-3.5">
       {/* Top Bar */}
       <div className="rounded-2xl arena-panel-chaos border border-rose-400/35 p-2 sm:p-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shrink-0">
         <div className="flex items-center gap-2">

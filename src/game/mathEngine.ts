@@ -191,6 +191,41 @@ export function stripIrrationals(v: MathValue): MathValue {
   };
 }
 
+export function realPartVal(v: MathValue): MathValue {
+  return {
+    kind: 'poly',
+    terms: v.terms.filter((t) => t.i === 0),
+  };
+}
+
+export function divByConstExact(v: MathValue, kind: 'r2' | 'e' | 'pi'): MathValue | null {
+  if (isZero(v)) return null;
+  if (kind === 'r2') {
+    return scaleVal(mulVal(v, valConst('r2')), 1, 2);
+  }
+  if (kind === 'e') {
+    if (!v.terms.every((t) => t.e >= 1)) return null;
+    return {
+      kind: 'poly',
+      terms: normalizeTerms(v.terms.map((t) => ({ ...t, e: t.e - 1 }))),
+    };
+  }
+  if (!v.terms.every((t) => t.pi >= 1)) return null;
+  return {
+    kind: 'poly',
+    terms: normalizeTerms(v.terms.map((t) => ({ ...t, pi: t.pi - 1 }))),
+  };
+}
+
+export function powEInt(n: number): MathValue | null {
+  if (!Number.isInteger(n) || n < 0 || n > 5) return null;
+  if (n === 0) return valFromInt(1);
+  return {
+    kind: 'poly',
+    terms: [{ num: 1, den: 1, r2: 0, e: n, pi: 0, i: 0 }],
+  };
+}
+
 export function tryExactSqrt(v: MathValue): MathValue | null {
   if (v.terms.length !== 1) return null;
   const t = v.terms[0];

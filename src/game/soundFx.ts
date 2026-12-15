@@ -665,9 +665,10 @@ export function speakCardAction(enabled: boolean, meta: SpeakCardMeta): void {
  *    - battle:overdrive: Driving 134 BPM Am synthwave chain-combo pulse
  *    - battle:rush: Ethereal 116 BPM Eb Lydian harmonic shimmer (Series Sprint)
  *    - battle:overflow: 126 BPM G-minor / F#→G J-Core club-pop groove (Overflow Theorem)
+ *    - battle:academy: 104 BPM Fmaj9 scholarly lo-fi study groove (Card Academy)
  *    ============================================================================ */
 
-export type BgmMood = 'standard' | 'chaos' | 'blitz' | 'overdrive' | 'rush' | 'overflow' | 'solo';
+export type BgmMood = 'standard' | 'chaos' | 'blitz' | 'overdrive' | 'rush' | 'overflow' | 'solo' | 'academy';
 export type BgmScene = 'menu' | 'battle';
 
 interface BgmEngineState {
@@ -740,7 +741,8 @@ type TrackKey =
   | 'battle:blitz'
   | 'battle:overdrive'
   | 'battle:rush'
-  | 'battle:overflow';
+  | 'battle:overflow'
+  | 'battle:academy';
 
 const TRACKS: Record<TrackKey, BgmTrackDef> = {
   // 1. Outside game — Standard (86 BPM, warm contemplative Dm9 -> Bbmaj7 -> G6 -> Asus4)
@@ -1120,6 +1122,41 @@ const TRACKS: Record<TrackKey, BgmTrackDef> = {
     leadWave: 'sawtooth',
     percMode: 'club',
   },
+
+  // 9. Inside game — Card Academy (104 BPM Fmaj9 -> Dm9 -> Bbmaj7 -> C6/9 warm scholarly study groove)
+  'battle:academy': {
+    stepMs: 288,
+    cutoffHz: 1750,
+    bass: [
+      174.61, 0, 0, 174.61, 261.63, 0, 174.61, 0,
+      146.83, 0, 0, 146.83, 220.0, 0, 146.83, 0,
+      116.54, 0, 0, 116.54, 174.61, 0, 116.54, 0,
+      130.81, 0, 0, 130.81, 196.0, 0, 164.81, 0,
+    ],
+    ostinato: [
+      349.23, 0, 440.0, 523.25, 0, 659.25, 523.25, 0,
+      293.66, 0, 349.23, 440.0, 0, 659.25, 440.0, 0,
+      233.08, 0, 349.23, 440.0, 0, 523.25, 440.0, 0,
+      261.63, 0, 329.63, 392.0, 0, 587.33, 523.25, 0,
+    ],
+    lead: [
+      0, 698.46, 0, 0, 659.25, 0, 523.25, 0,
+      0, 587.33, 0, 0, 523.25, 0, 440.0, 0,
+      0, 466.16, 0, 523.25, 0, 587.33, 0, 523.25,
+      0, 523.25, 0, 587.33, 0, 659.25, 0, 783.99,
+    ],
+    padRoots: [174.61, 146.83, 116.54, 130.81],
+    padThirdRatio: [1.2599, 1.1892, 1.2599, 1.2599],
+    ostDurSec: 0.2,
+    ostVol: 0.062,
+    ostWave: 'sine',
+    leadDurSec: 0.34,
+    leadVol: 0.072,
+    bassVol: 0.145,
+    bassWave: 'triangle',
+    leadWave: 'sine',
+    percMode: 'rush',
+  },
 };
 
 function resolveBgmTrack(scene: BgmScene, mood: BgmMood): BgmTrackDef {
@@ -1128,6 +1165,7 @@ function resolveBgmTrack(scene: BgmScene, mood: BgmMood): BgmTrackDef {
     if (menuKey in TRACKS) {
       return TRACKS[menuKey];
     }
+    if (mood === 'academy') return TRACKS['battle:academy'];
     return mood === 'overflow' ? TRACKS['menu:chaos'] : TRACKS['menu:standard'];
   }
   const key = `battle:${mood}` as TrackKey;

@@ -32,18 +32,18 @@ export const FAQ_ITEMS: FaqItem[] = [
       'sets',
     ],
     answer: [
-      'All **32 standard card types** are always unlocked in every match (decks scale with player count: **1 set** of each group for 2 players, **2 sets** for 3, **3 sets** for 4, **4 sets** for 5, **5 sets** for 6), plus **11 exclusive Chaos cards** in **Chaos Mode** (43 total):',
-      '- **Numbers & Constants (`1, 2, 3, 5, 8`, `√2`, `e`, `π`)**: Add or subtract their exact value on any target (doubled if **Δ ×2** curse is active).',
+      'All **32 standard card types** are always unlocked in every match (decks scale with player count: **1 set** of each group for 2 players, **2 sets** for 3, **3 sets** for 4, **4 sets** for 5, **5 sets** for 6), plus **11 exclusive Chaos cards** in **Chaos Mode** (43 total). **Only 6 cards can be active in hand** in every match (except Solo & Arcade):',
+      '- **Numbers (`1, 2, 3, 5, 8`) & Constants (`√2`, `e`, `π`)**: Numbers add/subtract exact values (doubled by **Δ ×2**). Constants also scale/cleanse exactly: **√2** offers `×√2` & `÷√2` (shrinks `14 → 7√2 ≈ 9.90` cleanly!), **e** offers `×e`, `eˣ` (`0–5`, e.g. `3 → e³`), & `÷e`, and **π** offers `×π`, `×π/2` (sets up `sin`/`cos = 0`!), & `÷π`.',
       '- **Operations (`×2`, `÷2`, `x²`, `√`, `x³`, `∛x`, `x!`, `|x|`, `2ˣ`, `⌊x⌋`)**: Multiply by 2, halve (rounded), square (`x²`), square root (rounded; `√-1 = i`), cube (`x³`), rounded cube root (`∛x`), factorial (`x!` for `0–12`, `0! = 1`), absolute value/modulus (`|x|`), powers of 2 (`2ˣ` for `-12…29`), or floor (`⌊x⌋`, erasing `√2/e/π`).',
       '- **Functions (`ln`, `sin`, `cos`)**: `ln` shrinks `x > 0` (`ln(1)=0`, `ln(e^k)=k`); `sin`/`cos` hit exact `0` at `kπ` / odd `π/2` and round non-zero decimals to `±1` (in Chaos Mode, `sin`/`cos` also add `+3`).',
-      '- **Calculus & Complex (`∫`, `d/dx`, `lim`, `∇`, `i`)**: `∫` curses `+e` & blocks `d/dx` finish; `d/dx` zeros `|z| ≤ 10` or lifts `∫`; `lim` nudges `1` closer & shields `×2/x²/x³`; `∇` purges all curses/shields & halves (or zeros `|z| ≤ 5`); `i` plays `+i`, `-i`, `×i (90°)`, `×(−i) (−90°)`, or `×i² (−z)` to negate.',
-      '- **Specials (`0`, `Σ`, `Δ`, `∅`, `⊂`, `⇄`)**: `0` sets `x⁰=1` (`4` in Chaos Mode); `Σ` adds/subtracts hand integers; `Δ` shifts `±2` & inflicts `Δ×2` curse; `∅` blocks next turn; `⊂` caps hand to 2 cards until next turn; `⇄` swaps Target Numbers & effects (and hands too in Chaos Mode!).',
+      '- **Calculus & Complex (`∫`, `d/dx`, `lim`, `∇`, `i`)**: `∫` curses `+e` & blocks `d/dx` finish; `d/dx` zeros `|z| ≤ 10` or lifts `∫`; `lim` nudges `1` closer & shields `×2/x²/x³`; `∇` purges all curses/shields & halves (or zeros `|z| ≤ 5`); `i` plays `+i`, `-i`, `×i (90°)`, `×(−i) (−90°)`, `×2i` (Surge), `×i² (−z)`, or `Re(z)` (drops `i` when a real part exists).',
+      '- **Specials (`0`, `Σ`, `Δ`, `∅`, `⊂`, `⇄`)**: `0` sets x⁰=1 (`4` in Chaos Mode); `Σ` adds/subtracts hand integers; `Δ` shifts `±2` & inflicts `Δ×2` curse; `∅` blocks next turn; `⊂` caps hand to 2 cards until next turn; `⇄` swaps Target Numbers & effects (and hands too in Chaos Mode!).',
       '- **Empty-Hand Rule**: Any unfinished player left with **0 cards** immediately draws **3 cards** and skips their turn!',
       '- **Chaos Exclusives (`⚅`, `✹`, `☞`, `☣`, `×3`, `↯`, `☠`, `⊙`, `⏩`, `❖`, `☢`)**: Only in Chaos Mode (`28–42` starts, **6-card max hand** where excess cards trigger on **every player**, random Chaos turn every 4 turns)—Chaos Die (`⚅`), Detonate (`✹`), Pickpocket (`☞`), Plague (`☣`), Overload (`×3`), Storm Caller (`↯`), Blood Pact (`☠`), Event Horizon (`⊙`), Double Turn (`⏩`), Card Morph (`❖`), and Nuclear (`☢`).',
     ].join('\n'),
     followUps: [
       'How does Chaos Mode work?',
-      'Explain Number and Constant cards',
+      'What is Card Academy and Solo & Arcade?',
       'Explain Special, Calculus, and Complex cards',
     ],
   },
@@ -119,7 +119,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: 'How do i (i×i = -1) and √ work?',
     keywords: ['imaginary', 'complex', 'sqrt', '√', 'i×i', 'modulus', 'distance', 'operation'],
     answer:
-      'The **i** card lets you play `+i`, `-i`, `×i (90°)`, `×(−i) (−90°)`, or `×i² (−z)` (sign negation) using exact complex arithmetic where `i × i = -1`, and distance to zero is the modulus `|a + bi| = √(a² + b²)`. **√ (Square Root)**, **x²**, **x³**, **∛x**, **x!** (`0!=1` up to `12!`), **|x|**, and **2ˣ** are **Operation** cards across all levels—`√(-1) = i` and roots round decimals to the nearest integer!',
+      'The **i** card plays `+i`, `-i`, `×i (90°)`, `×(−i) (−90°)`, **`×2i` (Surge — doubles distance & locks into imaginary)**, `×i² (−z)` (sign negation), or **`Re(z)` (drops `i` whenever a real part exists)** using exact complex arithmetic (`i × i = -1`, modulus `|a + bi| = √(a² + b²)`). **√ (Square Root)**, **x²**, **x³**, **∛x**, **x!**, **|x|**, and **2ˣ** work alongside it—`√(-1) = i` and roots round decimals to the nearest integer!',
     followUps: [
       'How is distance to 0 measured with i?',
       'What does √(-1) turn into?',
@@ -141,7 +141,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: 'How do we play together in LAN / Wi-Fi Mode?',
     keywords: ['lan', 'wi-fi', 'wifi', 'phone', 'android', 'device', 'multiplayer', 'room', 'invite', 'share'],
     answer:
-      'Pick **LAN / Wi-Fi** on the start screen and click **Create LAN Room** to get a 4-character Room Code. Other players on laptops, Android, or iOS enter that Room Code under **Join a Room**—each device sees only its own private 5-card hand while the table syncs live.',
+      'Pick **LAN / Wi-Fi** on the start screen and click **Create LAN Room** to get a 4-character Room Code. Other players on laptops, Android, or iOS enter that Room Code under **Join a Room**—each device sees only its own private hand (up to 6 active cards max) while the table syncs live.',
     followUps: [
       'Can we mix human phones and CPU bots in one room?',
       'What happens if a player disconnects or leaves?',
@@ -221,8 +221,17 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     id: 'new_game_modes',
-    question: 'What are Delta Blitz, Chain Rule (2×), Series Sprint, and Overflow Theorem?',
+    question: 'What are Card Academy, Delta Blitz, Chain Rule (2×), Series Sprint, and Overflow Theorem?',
     keywords: [
+      'academy',
+      'card academy',
+      'flash card',
+      'flashcard',
+      'multiple choice',
+      'identification',
+      'fun fact',
+      'learn',
+      'study',
       'blitz',
       'delta blitz',
       'overdrive',
@@ -238,18 +247,23 @@ export const FAQ_ITEMS: FaqItem[] = [
       'supercritical',
       'game modes',
       'new modes',
+      '6 card',
+      '6-card',
+      'hand limit',
     ],
     answer: [
-      '- **Linear Standard (Local & LAN)**: **30s** turn clock, targets **16–24**, classic 32-card formula deck.',
-      '- **Chaos Theorem (Local & LAN)**: **35s** turn clock, starts at **28–42**, 6-card max hand, Chaos Shift every 4 turns, plus 11 Chaos cards.',
-      '- **Delta Blitz (dt→0) (Local & LAN)**: **10s** shot clock, starts at **10–16**, 4-card hands, draw **2** cards/turn, `d/dx` max distance **6**, no Last Chance draw.',
-      '- **Chain Rule (2×) (Local & LAN)**: **25s** per play (**2 cards every turn**), targets **40–64**, 6-card hand, draw **2** cards/turn, plus `×3`, `⊙` & `⏩` cards.',
+      '- **Active Hand Limit (6 Cards Max)**: Across all match formats (Duel, Same-Device, LAN — Standard, Blitz, Chain Rule 2×, Chaos), **only 6 cards can be active in hand**. Solo & Arcade modes are exempt from this match limit.',
+      '- **Card Academy (Solo & Arcade)**: Interactive study & quiz mode covering **all 43 cards**, real math equations, card interactions, and fun facts — with **Mixed Challenge**, **Flash Cards** (+ Live Equation Tester), **Multiple Choice**, and **Card ID** all in one mode!',
+      '- **Linear Standard (Local & LAN)**: **30s** turn clock, targets **16–24**, classic 32-card formula deck, max 6 active cards.',
+      '- **Chaos Theorem (Local & LAN)**: **35s** turn clock, starts at **28–42**, 6-card max hand (excess triggers on everyone!), Chaos Shift every 4 turns, plus 11 Chaos cards.',
+      '- **Delta Blitz (dt→0) (Local & LAN)**: **10s** shot clock, starts at **10–16**, 4-card hands, draw **2** cards/turn (max 6 active), `d/dx` max distance **6**, no Last Chance draw.',
+      '- **Chain Rule (2×) (Local & LAN)**: **25s** per play (**2 cards every turn**), targets **40–64**, 6-card max hand, draw **2** cards/turn, plus `×3`, `⊙` & `⏩` cards.',
       '- **Series Sprint (Solo Arcade)**: 60-second solo survival sprint clearing escalating targets (`+12s` per clear, with `Reroll -5s` and `Skip -8s`).',
       '- **Overflow Theorem (Threshold Duel)**: Permute 3 hidden formula terms against math challengers like **Modulo Imp (`a mod b`)**, **Vector Baron**, **Lady Asymptote**, and **Lady Singularity**! Push the rival past their Critical Limit (`+10` past = **Supercritical** for 2× Credits), raise your Formula Load `Σx` to unlock stronger **Theorem Tricks**, and upgrade your Rank!',
     ].join('\n'),
     followUps: [
       'How does Chaos Mode work?',
-      'How do d/dx and the last-to-zero rule work?',
+      'What are all the card types and what does every card do?',
     ],
   },
 ];
@@ -267,13 +281,10 @@ const FOLLOWUP_ANSWERS: Array<{ keywords: string[]; answer: string; followUps: s
     ],
     answer: [
       OUT_OF_SCOPE_NOTICE,
-      '- **Covered:** Card effects, Chaos Theorem & world events, Delta Blitz / Chain Rule 2× / Series Sprint / Overflow Theorem, `∫ / Δ / lim / ∇` interactions, `sin / cos / ln / ⌊x⌋ / x!` formulas, complex `i`, 2-player Last Chance, Best of 3, Daily Zero, and LAN / Android setup.',
+      '- **Covered:** Card effects, Card Academy, Chaos Theorem & world events, Delta Blitz / Chain Rule 2× / Series Sprint / Overflow Theorem, `∫ / Δ / lim / ∇` interactions, `sin / cos / ln / ⌊x⌋ / x!` formulas, complex `i`, 2-player Last Chance, Best of 3, Daily Zero, and LAN / Android setup.',
       '- **Outside Scope:** Unrelated general chat, school homework not tied to a `| Zero |` card, coding help, weather, news, or other games.',
     ].join('\n'),
-    followUps: [
-      'What are all the card types and what does every card do?',
-      'What are Delta Blitz, Chain Rule (2×), Series Sprint, and Overflow Theorem?',
-    ],
+    followUps: [],
   },
   {
     keywords: ['curse', 'block d/dx', 'cancels ∫', 'cancel ∫', 'lifts ∫'],
@@ -350,7 +361,7 @@ const FOLLOWUP_ANSWERS: Array<{ keywords: string[]; answer: string; followUps: s
   {
     keywords: ['explain number', 'number and constant', 'constant cards', '1 2 3 5 8'],
     answer:
-      '**Number & Constant Cards** include whole numbers (**1, 2, 3, 5, 8**) and irrational constants (**√2, e, π**). Each can be **added (`+`) or subtracted (`-`)** on your own or an opponent’s Target Number—and if the **Δ ×2 Curse** is on that target, the play is automatically **doubled**!',
+      '**Number & Constant Cards** include whole numbers (**1, 2, 3, 5, 8**) and exact constants (**√2, e, π**). All of them can `+` or `−` (doubled by **Δ ×2**!). Plus each constant has unique exact plays: **√2** offers `×√2` and `÷√2` (`14 → 7√2 ≈ 9.90`), **e** offers `×e`, `eˣ` (`0–5`, e.g. `3 → e³`), and `÷e`, and **π** offers `×π`, `×π/2` (sets up `sin`/`cos = 0`), and `÷π`.',
     followUps: ['Explain Operation and Function cards', 'Explain Special, Calculus, and Complex cards'],
   },
   {
@@ -362,7 +373,7 @@ const FOLLOWUP_ANSWERS: Array<{ keywords: string[]; answer: string; followUps: s
   {
     keywords: ['explain special', 'calculus, and complex', 'complex cards', 'special cards'],
     answer:
-      '**Special Cards**: **0** (`x⁰=1`, `4` in Chaos), **Σ** (± hand integer sum), **Δ** (`±2` & `Δ×2` curse), **∅** (blocks target’s next turn), **⊂** (caps target hand to 2 cards until their next turn), and **⇄** (swaps Target Numbers—and hands too in Chaos Mode!). **Calculus & Complex Cards**: **∫** (`+e` curse blocking `d/dx`), **d/dx** (zeros `|z| ≤ 10` or lifts `∫`), **lim** (nudges 1 closer & shields `×2/x²/x³`), **∇** (purges curses/shields & halves), and **i** (`+i, -i, ×i, ×(-i), ×i²`).',
+      '**Special Cards**: **0** (`x⁰=1`, `4` in Chaos), **Σ** (± hand integer sum), **Δ** (`±2` & `Δ×2` curse), **∅** (blocks target’s next turn), **⊂** (caps target hand to 2 cards until their next turn), and **⇄** (swaps Target Numbers—and hands too in Chaos Mode!). **Calculus & Complex Cards**: **∫** (`+e` curse blocking `d/dx`), **d/dx** (zeros `|z| ≤ 10` or lifts `∫`), **lim** (nudges 1 closer & shields `×2/x²/x³`), **∇** (purges curses/shields & halves), and **i** (`+i, -i, ×i, ×(-i), ×2i, ×i², Re(z)`).',
     followUps: ['How do ∅, ⊂, and ⇄ special cards work?', 'How do lim, Δ (Delta), and ∇ (Nabla) effects work?'],
   },
   {
@@ -520,6 +531,16 @@ const IN_SCOPE_HINTS = [
   'candle',
   'elixir',
   'spiritum',
+  'academy',
+  'flashcard',
+  'flash card',
+  'multiple choice',
+  'identification',
+  'fun fact',
+  '6 cards',
+  '6-card',
+  'hand cap',
+  'hand limit',
 ];
 
 export function answerRulesFallback(
@@ -566,12 +587,8 @@ export function answerRulesFallback(
 
   if (!isGameRelated) {
     return {
-      reply: `**Outside Tutor Scope:** ${OUT_OF_SCOPE_NOTICE}\n\nTry asking about a card, Chaos Mode event, curse interaction, Daily Zero, or LAN setup!`,
-      followUps: [
-        'What are all the card types and what does every card do?',
-        'How does Chaos Mode work?',
-        'How do d/dx and the last-to-zero rule work?',
-      ],
+      reply: `**Outside Tutor Scope:** ${OUT_OF_SCOPE_NOTICE}`,
+      followUps: [],
     };
   }
 

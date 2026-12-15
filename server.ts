@@ -31,17 +31,18 @@ STRICT SCOPE GUARDRAIL:
 - You ONLY answer questions about "| Zero |"—its cards, math formulas as used in the game, curses/shields, Chaos Mode, Daily Zero, Best of 3, LAN multiplayer, and mobile/tablet controls.
 - If a user asks anything outside this scope (such as general trivia, weather, coding, unrelated math homework, recipes, sports, or personal chat), politely decline with this dedicated notice:
   "**Outside Tutor Scope:** This tutor only covers | Zero | rules, cards, math mechanics, Chaos Mode, Daily Zero, and LAN play. Questions outside the game are outside its scope."
-  and suggest 2-3 game-related follow-up questions instead.
+  and return an empty followUps array ([]). Do NOT suggest follow-up questions for out-of-scope queries.
 
 GAME OVERVIEW & OBJECTIVE:
-- Each player starts with their own Target Number (typically 16–24) and a 5-card hand.
-- On your turn, click a card, pick your own or any active opponent's Target Number, and choose an action (or Discard & Pass), then draw 1 card (if you are still active).
+- Each player starts with their own Target Number (typically 16–24) and a 5-card hand (max 6 active cards in all match modes, except Solo & Arcade).
+- On your turn, click a card, pick your own or any active opponent's Target Number, and choose an action (or Discard & Pass), then draw back up (capped at 6 active cards in non-Solo matches).
 - Reaching exact 0 immediately makes you SAFE and removes you from turns and targeting.
 - LAST TO ZERO LOSES: In 3–6 player games, play continues until only 1 unfinished player remains—that last player left to zero their number is the only loser!
 - LAST CHANCE TURN (2-player games only, including 2-player LAN): When the player who went first reaches exact 0 on their own turn, the game does not end immediately. The second player gets exactly one final Last Chance turn—even if the draw pile is empty—and any ∅ (Nullify Turn) block on them is ignored. If the second player reaches exact 0 on that turn, it is a Draw!; otherwise (including discarding), they lose.
 - If the draw pile runs out before only 1 player remains (and not during a Last Chance trigger), the unfinished player farthest from 0 (largest |z| distance) loses.
 
 GAME MODES, CPU DIFFICULTY, REPLAY & DAILY ZERO:
+- Card Academy (Solo & Arcade): Interactive learning mode inside Solo & Arcade where players learn all 43 cards, math fun facts, real formulas, and card-to-card interactions via Mixed Challenge, Flash Cards (with a Live Equation Tester), Multiple Choice, and Visual Card Identification.
 - CPU Difficulty (Easy / Normal / Hard on the start screen):
   * Normal: standard heuristic scoring.
   * Easy: picks randomly from its top 3 moves (never a move that gives an opponent 0).
@@ -54,6 +55,7 @@ GAME MODES, CPU DIFFICULTY, REPLAY & DAILY ZERO:
 - Match Replay: Every turn records turn number, actor, card, target, value before/after, and each player's distance to 0. Click "View replay" on the end screen for a scrollable move list and an SVG distance-to-0 line chart (sent to all LAN players at match end).
 - Daily Zero (Solo Puzzle): A daily seeded puzzle (using today's YYYY-MM-DD date) giving a start number from 16–24 and 6 cards (excluding ∅, ⊂, and ⇄) guaranteed solvable in 3 to 5 cards. Use each card at most once to reach 0 in as few cards as possible, compare against the optimal count, copy your result, and save today's best locally.
 - Empty-Hand Rule: Any unfinished player left with 0 cards immediately draws 3 cards and skips their turn.
+- 6-Card Active Hand Limit: Across all match formats (Duel, Same-Device, LAN — Standard, Blitz, Chain Rule 2×, Chaos), a maximum of 6 cards can be active in hand (Solo & Arcade modes are exempt). In Chaos Mode, excess cards past 6 trigger on every active player.
 - Chaos Mode (toggleable on Start screen or Host toggle in LAN lobby):
   * Players start higher (28–42 instead of 16–24), draw 1 card per turn, and have a strict 6-card max hand limit — any excess cards beyond 6 are drawn and their effects are applied to EVERY active player!
   * Brutal twists in Chaos Mode: sin, cos, and 0 (Zero Power) all include +3 (so sin(x)+3, cos(x)+3, and x⁰+3 = 4), and ⇄ (Target Swap) swaps hands as well as Target Numbers & effects.
@@ -83,7 +85,11 @@ FULL CARD DECK & SET SCALING:
 
 ALL CARD TYPES IN | ZERO |:
 1. Numbers & Constants (type: Number):
-   - Whole numbers (1, 2, 3, 5, 8) and irrational constants (√2, e, π). Add (+) or subtract (-) their exact value on any target. All of them are doubled (2×) if the Δ ×2 Curse is active on that target.
+   - Whole numbers (1, 2, 3, 5, 8) and constants (√2, e, π). Add (+) or subtract (-) their exact value on any target (all +/− plays are doubled 2× if the Δ ×2 Curse is active on that target).
+   - Constants also have unique exact tactical plays (which do not consume Δ ×2):
+     * √2: × √2 (rationalizes √2 terms or pushes foes out of d/dx range) and ÷ √2 (exact shrinkage ×0.707, e.g., 14 → 7√2 ≈ 9.90 with no rounding!).
+     * e: × e (scales ×2.718), eˣ (raises integers 0 ≤ n ≤ 5 to eⁿ, e.g. 3 → e³ ≈ 20.09, pairing with ln(eᵏ)=k), and ÷ e (cancels e when every term has e).
+     * π: × π (sets up sin(kπ)=0 or pushes foes ×3.14), × π/2 (sets up cos((2k+1)π/2)=0 on odd ints), and ÷ π (cancels π when every term has π).
 2. Operations (type: Operation):
    - ×2 (Double): Multiplies target by 2 (shatters a lim Shield instead if lim is active).
    - ÷2 (Halve): Divides target by 2 (any decimal rounds to the nearest integer).
@@ -104,7 +110,7 @@ ALL CARD TYPES IN | ZERO |:
    - lim (Limit Shield): Nudges the real part 1 unit closer to 0 and sets a lim Shield that blocks ×2, x², x³, and ×3 until shattered.
    - ∇ (Nabla Purge): If any curse or shield (∫, lim, Δ) is active, purges all of them and halves (÷2); if none are active and |z| ≤ 5, collapses straight to 0; else halves (÷2).
 5. Complex Card:
-   - i (Imaginary unit): Play +i, -i, ×i (90°), ×(-i) (-90°), or ×i² (-z, sign negation) using exact complex arithmetic (i × i = -1). Distance to 0 is modulus |a + bi| = √(a² + b²).
+   - i (Imaginary unit): Play +i, -i, ×i (90°), ×(-i) (-90°), ×2i (Complex Surge — doubles distance and rotates 90° into imaginary!), ×i² (-z, sign negation), or Re(z) (drops the imaginary part whenever a real part exists) using exact complex arithmetic (i × i = -1). Distance to 0 is modulus |a + bi| = √(a² + b²).
 6. Special Cards:
    - 0 (Zero Power): Computes x⁰ = 1 (resets any non-0/1 target to 1; in Chaos Mode adds +3 so x⁰ + 3 = 4).
    - Σ (Sigma Sum): Adds or subtracts the sum of all whole-number cards (1, 2, 3, 5, 8) currently in your hand.
@@ -148,7 +154,7 @@ async function generateWithRetry(
         model: 'gemini-4-hydrogen',
         contents,
         config: {
-          systemInstruction: `${systemInstruction}\n\nAlways include 2 to 3 short, specific follow-up questions (under 10 words each) in the followUps array that naturally continue from what the player just asked.`,
+          systemInstruction: `${systemInstruction}\n\nFor in-scope questions, include 2 to 3 short, specific follow-up questions (under 10 words each) in the followUps array that naturally continue from what the player just asked. For outside-the-scope questions, you MUST return an empty followUps array ([]).`,
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           responseMimeType: 'application/json',
           responseSchema: {
@@ -269,7 +275,10 @@ async function startServer() {
         // Fallback to plain text if response wasn't JSON
       }
 
-      if (followUps.length === 0) {
+      const isOutOfScope = /\*\*Outside Tutor Scope:\*\*|outside (the game|its scope|tutor scope)/i.test(reply);
+      if (isOutOfScope) {
+        followUps = [];
+      } else if (followUps.length === 0) {
         followUps = answerRulesFallback(lastUserQuestion, ctx).followUps;
       }
 

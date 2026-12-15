@@ -252,6 +252,12 @@ export default function LanTable({
             )}
           </div>
 
+          <div className="rounded-xl bg-amber-500/10 border border-amber-400/25 px-3.5 py-2 text-[11px] text-amber-100/90">
+            <strong className="text-amber-200">Server Capacity (Runs on free web server):</strong> Up to 6 players per
+            room · supports <strong className="text-white">~60–150 active online players</strong> smoothly (512 MB RAM ·
+            0.1 CPU).
+          </div>
+
           {toast && (
             <div className="px-3.5 py-2.5 rounded-lg text-sm font-semibold bg-red-500/20 border border-red-400/55 text-red-100">
               {toast}
@@ -468,7 +474,7 @@ export default function LanTable({
   );
 
   return (
-    <main className="relative z-10 flex-1 min-h-0 overflow-y-auto sm:overflow-visible w-full max-w-[1180px] mx-auto px-2 sm:px-6 py-1.5 sm:py-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col justify-between sm:justify-start gap-1.5 sm:gap-3">
+    <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain w-full max-w-[1180px] mx-auto px-2 sm:px-6 py-1.5 sm:py-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col justify-start gap-1.5 sm:gap-2.5">
       {/* Room Header Strip */}
       <div className="flex items-center justify-between gap-2 flex-wrap px-0.5 shrink-0">
         <div className="text-[11px] sm:text-xs font-semibold text-slate-300 inline-flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -598,7 +604,7 @@ export default function LanTable({
                   if (!canInteract || p.finished) return;
                   onSelectTarget(p.idx);
                 }}
-                className={`relative min-h-[54px] sm:min-h-[82px] text-left rounded-xl sm:rounded-2xl p-1.5 sm:p-3.5 border transition-all duration-200 active:scale-[0.98] ${
+                className={`relative min-h-[54px] sm:min-h-[68px] text-left rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 border transition-all duration-200 active:scale-[0.98] ${
                   isImpacted
                     ? activeFx?.hitZero
                       ? 'z-[35] bg-[#030b08]/95 border-emerald-300 ring-4 ring-emerald-400/40 scale-[1.01]'
@@ -649,8 +655,8 @@ export default function LanTable({
                     </span>
                   </div>
 
-                  <div className="flex items-baseline justify-between gap-1 bg-black/35 border border-white/10 rounded-lg sm:rounded-xl px-2 sm:px-3.5 py-0.5 sm:py-2">
-                    <span className="font-display font-extrabold text-base sm:text-3xl text-white font-mono-num">
+                  <div className="flex items-baseline justify-between gap-1 bg-black/35 border border-white/10 rounded-lg sm:rounded-xl px-2 sm:px-3 py-0.5 sm:py-1.5">
+                    <span className="font-display font-extrabold text-base sm:text-2xl text-white font-mono-num">
                       {formatValue(p.value)}
                     </span>
                     {approx && <span className="font-mono-num text-[9px] sm:text-[11px] text-slate-300">{approx}</span>}
@@ -678,20 +684,20 @@ export default function LanTable({
       </section>
 
       {/* Compact Center Piles & Move Log */}
-      <section className="rounded-2xl bg-black/30 border border-white/12 p-1.5 sm:p-3 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-4 items-center shrink-0">
+      <section className="rounded-2xl bg-black/30 border border-white/12 p-1.5 sm:p-2.5 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-3 items-center shrink-0">
         <div className="flex flex-col items-center gap-0.5 sm:gap-1">
-          <span className="text-[9px] sm:text-xs font-semibold text-slate-300">Deck</span>
-          <div className="w-[42px] h-[56px] sm:w-[68px] sm:h-[92px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
-            <span className="font-mono-num text-sm sm:text-2xl font-extrabold text-amber-400 leading-none">
+          <span className="text-[9px] sm:text-[11px] font-semibold text-slate-300">Deck</span>
+          <div className="w-[42px] h-[56px] sm:w-[54px] sm:h-[72px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
+            <span className="font-mono-num text-sm sm:text-xl font-extrabold text-amber-400 leading-none">
               {game.drawPileCount}
             </span>
-            <span className="text-[8px] sm:text-[11px] text-slate-300 mt-0.5">cards</span>
+            <span className="text-[8px] sm:text-[10px] text-slate-300 mt-0.5">cards</span>
           </div>
         </div>
 
         <div className="flex flex-col items-center gap-0.5 sm:gap-1">
-          <span className="text-[9px] sm:text-xs font-semibold text-slate-300">Discard</span>
-          <div className="w-[42px] h-[56px] sm:w-[68px] sm:h-[92px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
+          <span className="text-[9px] sm:text-[11px] font-semibold text-slate-300">Discard</span>
+          <div className="w-[42px] h-[56px] sm:w-[54px] sm:h-[72px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
             {!game.topDiscard ? (
               <span className="text-[9px] sm:text-xs text-slate-400">Empty</span>
             ) : (

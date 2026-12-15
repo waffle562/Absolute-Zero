@@ -6,7 +6,9 @@ import {
   buildDeck,
   CARD_META,
   chooseCpuMove,
+  enforceMaxActiveHand,
   getCardActionsForTarget,
+  MAX_ACTIVE_HAND_CARDS,
   pullCardsFromPiles,
   resolveChaosHandOverflow,
   runChaosEvent,
@@ -1286,16 +1288,32 @@ export class LanRoomManager {
         actedPlayer.skipNextTurn = true;
         nextLog += ` ${actedPlayer.name} has no cards left — drew ${pulled.drawn.length} cards and skips their next turn!`;
       } else {
-        const drawRng = makeChaosRng(game.chaosSeed, game.turnNumber, actedIdx, 79);
-        const pulled = pullCardsFromPiles(
-          game.drawPile,
-          game.discardPile,
-          ruleMeta.drawPerTurn,
-          drawRng
-        );
-        game.drawPile = pulled.drawPile;
-        game.discardPile = pulled.discardPile;
-        actedPlayer.hand.push(...pulled.drawn);
+        const drawTarget = game.chaos
+          ? ruleMeta.drawPerTurn
+          : Math.min(ruleMeta.drawPerTurn, Math.max(0, MAX_ACTIVE_HAND_CARDS - actedPlayer.hand.length));
+        if (drawTarget > 0) {
+          const drawRng = makeChaosRng(game.chaosSeed, game.turnNumber, actedIdx, 79);
+          const pulled = pullCardsFromPiles(
+            game.drawPile,
+            game.discardPile,
+            drawTarget,
+            drawRng
+          );
+          game.drawPile = pulled.drawPile;
+          game.discardPile = pulled.discardPile;
+          actedPlayer.hand.push(...pulled.drawn);
+        }
+        if (!game.chaos && drawTarget < ruleMeta.drawPerTurn) {
+          nextLog += ` (${actedPlayer.name} at ${MAX_ACTIVE_HAND_CARDS}-card active hand cap.)`;
+        }
+      }
+      if (!game.chaos && actedPlayer.hand.length > MAX_ACTIVE_HAND_CARDS) {
+        const clamped = enforceMaxActiveHand(actedPlayer.hand, game.discardPile, MAX_ACTIVE_HAND_CARDS);
+        actedPlayer.hand = clamped.hand;
+        game.discardPile = clamped.discardPile;
+        if (clamped.trimmed.length > 0) {
+          nextLog += ` (${actedPlayer.name} trimmed ${clamped.trimmed.length} excess card(s) to stay at ${MAX_ACTIVE_HAND_CARDS} active.)`;
+        }
       }
     }
 
@@ -1361,6 +1379,14 @@ export class LanRoomManager {
         this.clearAiTimer(room);
         this.broadcastRoom(room);
         return;
+      }
+    } else {
+      for (const p of game.players) {
+        if (!p.finished && p.hand.length > MAX_ACTIVE_HAND_CARDS) {
+          const clamped = enforceMaxActiveHand(p.hand, game.discardPile, MAX_ACTIVE_HAND_CARDS);
+          p.hand = clamped.hand;
+          game.discardPile = clamped.discardPile;
+        }
       }
     }
 

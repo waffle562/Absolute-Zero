@@ -372,7 +372,7 @@ export default function ZeroRushView({
   const dist = distanceToZero(value);
 
   return (
-    <main className="relative z-10 flex-1 min-h-0 overflow-y-auto sm:overflow-visible w-full max-w-[920px] mx-auto px-2 sm:px-6 py-1.5 sm:py-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col gap-1.5 sm:gap-3">
+    <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain w-full max-w-[920px] mx-auto px-2 sm:px-6 py-1.5 sm:py-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col gap-1.5 sm:gap-3">
       {/* Header Bar */}
       <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
         <div className="flex items-center gap-2 min-w-0">

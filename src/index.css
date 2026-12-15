@@ -100,31 +100,19 @@
   background-size: 100% 100%, 100% 100%, 100% 100%, 20px 20px, 40px 40px, 40px 40px;
 }
 
-/* Crisp opaque panels on Android/tablet; frosted translucent glass on PC so the moving backdrop shines through */
+/* Unified fast translucent panels across all platforms (phones, tablets, laptops) without heavy GPU blur */
 .arena-panel {
-  background: linear-gradient(180deg, rgba(10, 41, 31, 0.94) 0%, rgba(5, 22, 16, 0.96) 100%);
+  background: linear-gradient(180deg, rgba(9, 36, 27, 0.84) 0%, rgba(4, 18, 13, 0.9) 100%);
   box-shadow:
     inset 0 1px 0 rgba(167, 243, 208, 0.16),
     0 12px 26px -10px rgba(0, 0, 0, 0.56);
 }
 
 .arena-panel-chaos {
-  background: linear-gradient(180deg, rgba(40, 9, 19, 0.94) 0%, rgba(21, 4, 10, 0.96) 100%);
+  background: linear-gradient(180deg, rgba(36, 8, 17, 0.84) 0%, rgba(18, 3, 9, 0.9) 100%);
   box-shadow:
     inset 0 1px 0 rgba(254, 202, 202, 0.18),
     0 12px 26px -10px rgba(0, 0, 0, 0.62);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .arena-panel {
-    background: linear-gradient(180deg, rgba(9, 36, 27, 0.7) 0%, rgba(4, 18, 13, 0.78) 100%);
-    backdrop-filter: blur(6px);
-  }
-
-  .arena-panel-chaos {
-    background: linear-gradient(180deg, rgba(36, 8, 17, 0.7) 0%, rgba(18, 3, 9, 0.78) 100%);
-    backdrop-filter: blur(6px);
-  }
 }
 
 .arena-bg-layer {
@@ -500,22 +488,239 @@
   display: none;
 }
 
-/* Keep Android & tablet background static while preserving button press feedback */
-@media (hover: none) and (pointer: coarse) {
-  .arena-grid-drift,
-  .arena-beam-sweep,
-  .arena-wave-a,
-  .arena-wave-b,
-  .arena-orb-a,
-  .arena-orb-b,
-  .arena-orb-c,
-  .arena-spin-slow,
-  .arena-spin-reverse,
-  .arena-spark,
-  .arena-glyph-float {
-    animation: none !important;
-    will-change: auto !important;
+
+
+/* ============================================================================
+   EASTER EGG CINEMATIC ANIMATIONS (1s in -> 2s stay -> 1s out = 4s total)
+   ============================================================================ */
+
+@keyframes eggBackdrop4s {
+  0% {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
+  25% {
+    opacity: 1;
+    backdrop-filter: blur(8px);
+    animation-timing-function: linear;
+  }
+  75% {
+    opacity: 1;
+    backdrop-filter: blur(8px);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  100% {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+}
+
+@keyframes eggImage4s {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.91);
+    filter: blur(6px) brightness(0.88);
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  25% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px) brightness(1);
+    animation-timing-function: linear;
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.025);
+    filter: blur(0px) brightness(1.03);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.95);
+    filter: blur(5px) brightness(0.9);
+  }
+}
+
+@keyframes eggAura4s {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  25% {
+    opacity: 0.7;
+    transform: scale(1);
+    animation-timing-function: ease-in-out;
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.06);
+    animation-timing-function: ease-in-out;
+  }
+  75% {
+    opacity: 0.7;
+    transform: scale(1.02);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}
+
+@keyframes eggTextCard4s {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.88);
+    filter: blur(8px);
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  25% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+    animation-timing-function: linear;
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.02);
+    filter: blur(0px);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.93);
+    filter: blur(6px);
+  }
+}
+
+@keyframes eggTextGlyph4s {
+  0% {
+    letter-spacing: 0.42em;
+    opacity: 0.25;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  25% {
+    letter-spacing: 0.22em;
+    opacity: 1;
+    animation-timing-function: ease-in-out;
+  }
+  75% {
+    letter-spacing: 0.24em;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  100% {
+    letter-spacing: 0.32em;
+    opacity: 0.2;
+  }
+}
+
+@keyframes eggSheen4s {
+  0%, 24% {
+    transform: translate3d(-150%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  32% {
+    opacity: 0.55;
+  }
+  66% {
+    transform: translate3d(260%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.egg-backdrop-4s {
+  will-change: opacity;
+  animation: eggBackdrop4s 4000ms forwards;
+}
+
+.egg-image-4s {
+  will-change: transform, opacity, filter;
+  animation: eggImage4s 4000ms forwards;
+}
+
+.egg-aura-4s {
+  will-change: transform, opacity;
+  animation: eggAura4s 4000ms forwards;
+}
+
+.egg-text-card-4s {
+  position: relative;
+  overflow: hidden;
+  will-change: transform, opacity, filter;
+  animation: eggTextCard4s 4000ms forwards;
+}
+
+.egg-text-glyph-4s {
+  display: inline-block;
+  will-change: opacity;
+  animation: eggTextGlyph4s 4000ms forwards;
+}
+
+.egg-text-sheen-4s {
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 38%;
+  height: 140%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(186, 230, 253, 0.35) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: eggSheen4s 4000ms ease-in-out forwards;
+}
+
+.perf-mode .arena-panel {
+  background: linear-gradient(180deg, rgba(10, 41, 31, 0.96) 0%, rgba(5, 22, 16, 0.98) 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.perf-mode .arena-panel-chaos {
+  background: linear-gradient(180deg, rgba(40, 9, 19, 0.96) 0%, rgba(21, 4, 10, 0.98) 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.perf-mode [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.perf-mode .arena-grid-drift,
+.perf-mode .arena-beam-sweep,
+.perf-mode .arena-wave-a,
+.perf-mode .arena-wave-b,
+.perf-mode .arena-orb-a,
+.perf-mode .arena-orb-b,
+.perf-mode .arena-orb-c,
+.perf-mode .arena-spin-slow,
+.perf-mode .arena-spin-reverse,
+.perf-mode .arena-spark,
+.perf-mode .arena-glyph-float,
+.perf-mode .animate-panel-in,
+.perf-mode .animate-sheet-down {
+  animation: none !important;
+  will-change: auto !important;
+}
+
+.perf-mode .btn-game-cta::after,
+.perf-mode .btn-game-play::after {
+  display: none !important;
+}
+
+.perf-mode button {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

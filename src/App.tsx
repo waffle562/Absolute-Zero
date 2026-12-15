@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
   Target,
   Timer,
+  Users,
   Volume2,
   VolumeX,
   Wifi,
@@ -33,15 +34,16 @@ import {
   preloadCardFx3D,
   TargetImpactBadge,
 } from './components/CardPlayEffects';
-import DailyZeroView from './components/DailyZeroView';
-import LanTable from './components/LanTable';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
-import RefluxRouletteView from './components/RefluxRouletteView';
-import ZeroRushView from './components/ZeroRushView';
 
+const CardAcademyView = lazy(() => import('./components/CardAcademyView'));
+const DailyZeroView = lazy(() => import('./components/DailyZeroView'));
+const LanTable = lazy(() => import('./components/LanTable'));
 const MatchReplayModal = lazy(() => import('./components/MatchReplayModal'));
+const RefluxRouletteView = lazy(() => import('./components/RefluxRouletteView'));
 const RulesChatbot = lazy(() => import('./components/RulesChatbot'));
+const ZeroRushView = lazy(() => import('./components/ZeroRushView'));
 
 class ModalErrorBoundary extends Component<{ children: ReactNode; onReset?: () => void }, { hasError: boolean }> {
   state = { hasError: false };
@@ -92,8 +94,10 @@ import {
   chooseCpuMove,
   CpuDifficulty,
   DuelMode,
+  enforceMaxActiveHand,
   GameFormat,
   getCardActionsForTarget,
+  MAX_ACTIVE_HAND_CARDS,
   PlayerState,
   pullCardsFromPiles,
   resolveChaosHandOverflow,
@@ -111,6 +115,11 @@ import {
   resolveChaosTrigger,
   rollNonZeroInt,
 } from './game/chaos';
+import {
+  CARD_ACADEMY_COUNT,
+  type CardAcademySave,
+  loadCardAcademySave,
+} from './game/cardAcademyStorage';
 import { getTodayDateKey, loadDailyZeroBest } from './game/dailyZero';
 import { loadZeroRushBest, ZeroRushBest } from './game/zeroRush';
 import { loadRefluxSave, RefluxSaveData } from './game/refluxMode';
@@ -265,7 +274,7 @@ const DEFAULT_SEATS: SeatSetup[] = [
 ];
 
 export default function App() {
-  const [screen, setScreen] = useState<'start' | 'game' | 'lan' | 'daily' | 'rush' | 'reflux'>('start');
+  const [screen, setScreen] = useState<'start' | 'game' | 'lan' | 'daily' | 'rush' | 'reflux' | 'academy'>('start');
   const [format, setFormat] = useState<StartFormat>('duel');
   const [duelMode, setDuelMode] = useState<DuelMode>('cpu');
   const [duelMatchType, setDuelMatchType] = useState<'single' | 'bo3'>('single');
@@ -302,20 +311,40 @@ export default function App() {
     }
     return 'normal';
   });
+  const [performanceMode, setPerformanceMode] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('az_performance_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [showHowTo, setShowHowTo] = useState(false);
+  const [howToTab, setHowToTab] = useState<'start' | 'cards' | 'modes'>('start');
   const [startModal, setStartModal] = useState<'format' | 'setup' | 'ruleset' | null>(null);
   const [showChat, setShowChat] = useState(false);
   const [chatEverOpened, setChatEverOpened] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [zeroEggRunId, setZeroEggRunId] = useState(0);
+  const zeroSlotsRef = useRef<Set<'hero' | 'exact0' | 'loses'>>(new Set());
+  const zeroEggPreloadedRef = useRef(false);
+  const zeroEggTimeoutRef = useRef<number | undefined>(undefined);
+  const allAudioMuted = !soundEnabled && !bgmEnabled && !voiceEnabled;
+  const [muteEggRunId, setMuteEggRunId] = useState(0);
+  const prevAllMutedRef = useRef<boolean>(allAudioMuted);
+  const muteEggTimeoutRef = useRef<number | undefined>(undefined);
+  const [secretVideoOpen, setSecretVideoOpen] = useState(false);
+  const [chatResetSeq, setChatResetSeq] = useState(0);
   const [duelTargetSide, setDuelTargetSide] = useState<'self' | 'opp'>('self');
   const [showReplay, setShowReplay] = useState(false);
   const [skipHandoff, setSkipHandoff] = useState(false);
   const [dailyBest, setDailyBest] = useState<number | null>(() => loadDailyZeroBest(getTodayDateKey()));
   const [rushBest, setRushBest] = useState<ZeroRushBest | null>(() => loadZeroRushBest());
   const [refluxSave, setRefluxSave] = useState<RefluxSaveData>(() => loadRefluxSave());
+  const [academySave, setAcademySave] = useState<CardAcademySave>(() => loadCardAcademySave());
   const [turnSecLeft, setTurnSecLeft] = useState<number | null>(null);
   const [game, setGame] = useState<GameState | null>(null);
-  const fxDurationMs = getFxDurationMs(fxSpeed);
+  const effectiveFxSpeed: FxSpeed = performanceMode ? 'off' : fxSpeed;
+  const fxDurationMs = getFxDurationMs(effectiveFxSpeed);
 
   const selectFxSpeed = useCallback((next: FxSpeed) => {
     setFxSpeed(next);
@@ -324,6 +353,18 @@ export default function App() {
     } catch {
       // Ignore storage restrictions
     }
+  }, []);
+
+  const togglePerformanceMode = useCallback(() => {
+    setPerformanceMode((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('az_performance_mode', String(next));
+      } catch {
+        // Ignore storage restrictions
+      }
+      return next;
+    });
   }, []);
 
   // LAN / Wi-Fi room state (token kept strictly in React memory)
@@ -363,10 +404,10 @@ export default function App() {
   }, [showChat]);
 
   useEffect(() => {
-    if (screen !== 'start' && fxSpeed !== 'off') {
+    if (screen !== 'start' && effectiveFxSpeed !== 'off') {
       preloadCardFx3D();
     }
-  }, [screen, fxSpeed]);
+  }, [screen, effectiveFxSpeed]);
 
   const toggleBgm = useCallback(() => {
     setBgmEnabled((prev) => {
@@ -378,6 +419,66 @@ export default function App() {
       }
       return next;
     });
+  }, []);
+
+  const handleZeroTextTap = useCallback((slot: 'hero' | 'exact0' | 'loses') => {
+    if (!zeroEggPreloadedRef.current) {
+      zeroEggPreloadedRef.current = true;
+      const preload = new Image();
+      preload.src = '/assets/aistudio/Gemini_Generated_Image_0c352e1b.jpeg';
+    }
+    zeroSlotsRef.current.add(slot);
+    if (zeroSlotsRef.current.size >= 3) {
+      zeroSlotsRef.current.clear();
+      if (zeroEggTimeoutRef.current !== undefined) {
+        window.clearTimeout(zeroEggTimeoutRef.current);
+      }
+      setZeroEggRunId((id) => id + 1);
+      zeroEggTimeoutRef.current = window.setTimeout(() => {
+        setZeroEggRunId(0);
+        zeroEggTimeoutRef.current = undefined;
+      }, 4150);
+    }
+  }, []);
+
+  useEffect(() => {
+    const wasAllMuted = prevAllMutedRef.current;
+    prevAllMutedRef.current = allAudioMuted;
+    if (!wasAllMuted && allAudioMuted) {
+      if (muteEggTimeoutRef.current !== undefined) {
+        window.clearTimeout(muteEggTimeoutRef.current);
+      }
+      setMuteEggRunId((id) => id + 1);
+      muteEggTimeoutRef.current = window.setTimeout(() => {
+        setMuteEggRunId(0);
+        muteEggTimeoutRef.current = undefined;
+      }, 4150);
+    }
+  }, [allAudioMuted]);
+
+  const closeSecretVideo = useCallback(() => {
+    setSecretVideoOpen(false);
+    setChatResetSeq((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!secretVideoOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeSecretVideo();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [closeSecretVideo, secretVideoOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (zeroEggTimeoutRef.current !== undefined) {
+        window.clearTimeout(zeroEggTimeoutRef.current);
+      }
+      if (muteEggTimeoutRef.current !== undefined) {
+        window.clearTimeout(muteEggTimeoutRef.current);
+      }
+    };
   }, []);
 
   const aiTimerRef = useRef<number | null>(null);
@@ -1228,10 +1329,18 @@ export default function App() {
       let nextDiscard = [...prev.discardPile];
       if (!updatedPlayers[actedIdx].finished) {
         const sealed = updatedPlayers[actedIdx].sealedCards ?? [];
-        const restoredHand =
+        let restoredHand =
           sealed.length > 0 ? [...updatedPlayers[actedIdx].hand, ...sealed] : [...updatedPlayers[actedIdx].hand];
         if (updatedPlayers[actedIdx].handCapActive) {
           nextLog += ` ${updatedPlayers[actedIdx].name}'s ⊂ hand cap expired (${restoredHand.length} cards restored).`;
+        }
+        if (!prev.chaos && restoredHand.length > MAX_ACTIVE_HAND_CARDS) {
+          const clamped = enforceMaxActiveHand(restoredHand, nextDiscard, MAX_ACTIVE_HAND_CARDS);
+          restoredHand = clamped.hand;
+          nextDiscard = clamped.discardPile;
+          if (clamped.trimmed.length > 0) {
+            nextLog += ` (${updatedPlayers[actedIdx].name} trimmed ${clamped.trimmed.length} excess card(s) to stay at ${MAX_ACTIVE_HAND_CARDS} active.)`;
+          }
         }
         let emptySkip = Boolean(updatedPlayers[actedIdx].skipNextTurn);
         if (restoredHand.length === 0) {
@@ -1243,10 +1352,25 @@ export default function App() {
           emptySkip = true;
           nextLog += ` ${updatedPlayers[actedIdx].name} has no cards left — drew ${pulled.drawn.length} cards and skips their next turn!`;
         } else {
-          for (let d = 0; d < ruleMeta.drawPerTurn; d++) {
+          const drawTarget = prev.chaos
+            ? ruleMeta.drawPerTurn
+            : Math.min(ruleMeta.drawPerTurn, Math.max(0, MAX_ACTIVE_HAND_CARDS - restoredHand.length));
+          let drewCount = 0;
+          for (let d = 0; d < drawTarget; d++) {
             const drawn = nextDraw.pop();
-            if (drawn) restoredHand.push(drawn);
+            if (drawn) {
+              restoredHand.push(drawn);
+              drewCount++;
+            }
           }
+          if (!prev.chaos && drawTarget < ruleMeta.drawPerTurn && nextDraw.length > 0 && drewCount === drawTarget) {
+            nextLog += ` (${updatedPlayers[actedIdx].name} at ${MAX_ACTIVE_HAND_CARDS}-card active hand cap.)`;
+          }
+        }
+        if (!prev.chaos && restoredHand.length > MAX_ACTIVE_HAND_CARDS) {
+          const clamped = enforceMaxActiveHand(restoredHand, nextDiscard, MAX_ACTIVE_HAND_CARDS);
+          restoredHand = clamped.hand;
+          nextDiscard = clamped.discardPile;
         }
         updatedPlayers[actedIdx] = {
           ...updatedPlayers[actedIdx],
@@ -1346,6 +1470,15 @@ export default function App() {
             pendingReplay: null,
             series: nextSeries,
           };
+        }
+      } else {
+        for (let pi = 0; pi < nextPlayersAfterChaos.length; pi++) {
+          const pl = nextPlayersAfterChaos[pi];
+          if (!pl.finished && pl.hand.length > MAX_ACTIVE_HAND_CARDS) {
+            const clamped = enforceMaxActiveHand(pl.hand, nextDiscard, MAX_ACTIVE_HAND_CARDS);
+            nextPlayersAfterChaos[pi] = { ...pl, hand: clamped.hand };
+            nextDiscard = clamped.discardPile;
+          }
         }
       }
 
@@ -2117,24 +2250,27 @@ export default function App() {
     (screen === 'lan' && lanRoom?.phase === 'playing' && Boolean(lanRoom?.game)) ||
     screen === 'daily' ||
     screen === 'rush' ||
-    screen === 'reflux';
+    screen === 'reflux' ||
+    screen === 'academy';
 
   const battleBgmVariant: BgmMood =
     screen === 'reflux'
       ? 'overflow'
       : screen === 'rush'
       ? 'rush'
+      : screen === 'academy'
+      ? 'academy'
       : screen === 'start' && format === 'solo'
       ? 'solo'
       : activeArenaRuleset;
 
   useEffect(() => {
     syncBgmState(
-      bgmEnabled && !isHandoffCurtainOpen,
+      bgmEnabled && !isHandoffCurtainOpen && !secretVideoOpen,
       battleBgmVariant,
       isInBattleScene ? 'battle' : 'menu'
     );
-  }, [battleBgmVariant, bgmEnabled, isHandoffCurtainOpen, isInBattleScene]);
+  }, [battleBgmVariant, bgmEnabled, isHandoffCurtainOpen, isInBattleScene, secretVideoOpen]);
 
   useEffect(() => {
     return () => {
@@ -2183,11 +2319,12 @@ export default function App() {
     <div
       className={`relative text-slate-50 flex flex-col ${
         isInBattleScene ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh] overflow-x-hidden'
-      } ${isChaosArena ? 'chaos-arena-surface' : 'felt-surface'}`}
+      } ${isChaosArena ? 'chaos-arena-surface' : 'felt-surface'}${performanceMode ? ' perf-mode' : ''}`}
     >
-      <ArenaBackground chaos={isChaosArena} ruleset={arenaTheme} />
+      <ArenaBackground chaos={isChaosArena} ruleset={arenaTheme} performanceMode={performanceMode} />
 
-      {/* Compact Single-Row Arena Top Bar */}
+      {/* Compact Single-Row Arena Top Bar (hidden on Menu screen so only the Menu window is shown) */}
+      {screen !== 'start' && (
       <header
         className={`sticky top-0 z-30 shrink-0 min-h-11 sm:min-h-14 py-1 sm:py-1.5 pt-[max(0.25rem,env(safe-area-inset-top))] px-2.5 sm:px-6 border-b flex items-center justify-between gap-2 sm:gap-6 ${
           isChaosArena
@@ -2195,7 +2332,7 @@ export default function App() {
             : 'bg-[#061812]/95 border-white/10'
         }`}
       >
-        <span className="font-display text-lg sm:text-xl font-extrabold tracking-tight whitespace-nowrap shrink-0 text-white">
+        <span className="font-display text-lg sm:text-xl font-extrabold tracking-tight whitespace-nowrap shrink-0 text-white select-none">
           | Zero |
         </span>
 
@@ -2213,6 +2350,8 @@ export default function App() {
               ? 'Series Sprint · Time Trial'
               : screen === 'reflux'
               ? `Overflow Theorem · Rank ${refluxSave.level}`
+              : screen === 'academy'
+              ? `Card Academy · ${academySave.masteredCardIds.length}/${CARD_ACADEMY_COUNT} Mastered`
               : screen === 'game' && game
               ? `${
                   game.format === 'duel'
@@ -2256,29 +2395,8 @@ export default function App() {
           })()}
         </div>
 
-        {/* Unified Compact Top Controls (Tutor + Single Settings Button) */}
+        {/* Unified Compact Top Controls (Settings + Desktop New Game) */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setShowSettings(false);
-              setShowChat((c) => !c);
-            }}
-            aria-label="Open Rules Tutor"
-            className={`btn-game-play min-h-[42px] px-3 py-2 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-              showChat
-                ? 'bg-amber-500 text-slate-950 border-amber-400'
-                : 'bg-white/8 border-white/15 hover:bg-white/15 text-slate-100'
-            }`}
-          >
-            <MessageCircleQuestion className="w-4 h-4 shrink-0" />
-            <span>Tutor</span>
-            {screen === 'lan' && lanRoom && lanRoom.sharedChat.length > 0 && (
-              <span className="font-mono-num text-[11px] font-bold opacity-90">
-                ({lanRoom.sharedChat.length})
-              </span>
-            )}
-          </button>
 
           <button
             type="button"
@@ -2294,7 +2412,7 @@ export default function App() {
             }`}
           >
             <Settings className="w-4 h-4 shrink-0" />
-            <span className="hidden sm:inline">Settings</span>
+            <span>Settings</span>
           </button>
 
           {screen === 'game' && (
@@ -2306,13 +2424,14 @@ export default function App() {
                 setGame(null);
                 setScreen('start');
               }}
-              className="hidden sm:inline-flex btn-game-cta min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 whitespace-nowrap shrink-0 items-center"
+              className="inline-flex btn-game-cta min-h-[42px] px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 hover:bg-amber-400 whitespace-nowrap shrink-0 items-center"
             >
               New Game
             </button>
           )}
         </div>
       </header>
+      )}
 
       {/* Unified Settings Modal */}
       {showSettings && (
@@ -2400,16 +2519,43 @@ export default function App() {
                 </span>
               </button>
 
-              <div className="rounded-xl bg-white/8 border border-white/15 p-3 space-y-2">
-                <div className="text-xs sm:text-sm font-bold text-white">Card Animation Speed</div>
+              <button
+                type="button"
+                onClick={togglePerformanceMode}
+                className="w-full min-h-[46px] px-3.5 py-2 rounded-xl bg-white/8 hover:bg-white/12 border border-white/15 flex items-center justify-between gap-2 text-left text-xs sm:text-sm font-bold"
+              >
+                <span className="min-w-0">
+                  <span className="inline-flex items-center gap-2 text-white">
+                    <Zap
+                      className={`w-4 h-4 shrink-0 ${performanceMode ? 'text-emerald-300' : 'text-amber-300'}`}
+                    />
+                    <span>{performanceMode ? 'Performance Mode' : 'Normal Mode'}</span>
+                  </span>
+                  <span className="block text-[11px] font-normal text-slate-300/85 mt-0.5">
+                    {performanceMode
+                      ? 'FX, blurs & backdrop motion reduced for speed'
+                      : 'Full visual effects, blurs & animations'}
+                  </span>
+                </span>
+                <span className={`shrink-0 ${performanceMode ? 'text-emerald-300' : 'text-amber-200'}`}>
+                  {performanceMode ? 'Performance' : 'Normal'}
+                </span>
+              </button>
+
+              <div className={`rounded-xl bg-white/8 border border-white/15 p-3 space-y-2 ${performanceMode ? 'opacity-55' : ''}`}>
+                <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-white">
+                  <span>Card Animation Speed</span>
+                  {performanceMode && <span className="text-[10px] font-semibold text-emerald-300">Off in Performance</span>}
+                </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {(['normal', 'fast', 'off'] as FxSpeed[]).map((spd) => (
                     <button
                       key={spd}
                       type="button"
+                      disabled={performanceMode}
                       onClick={() => selectFxSpeed(spd)}
-                      className={`min-h-[38px] rounded-lg text-xs font-bold border transition-all ${
-                        fxSpeed === spd
+                      className={`min-h-[38px] rounded-lg text-xs font-bold border transition-all disabled:cursor-not-allowed ${
+                        (performanceMode ? spd === 'off' : fxSpeed === spd)
                           ? 'bg-amber-500 text-slate-950 border-amber-400'
                           : 'bg-black/30 text-slate-200 border-white/15 hover:bg-white/10'
                       }`}
@@ -2472,7 +2618,7 @@ export default function App() {
             ? '3–6 players on one screen'
             : format === 'lan'
             ? 'Play across phones & laptops'
-            : 'Overflow Theorem · Series Sprint · Daily Zero';
+            : 'Overflow Theorem · Card Academy · Series Sprint · Daily Zero';
 
         const multiCpuCount = seats.slice(0, playerCount).filter((s) => s.isCPU).length;
         const setupTitle =
@@ -2504,14 +2650,34 @@ export default function App() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="text-[11px] sm:text-xs font-semibold text-amber-300 tracking-wide mb-0.5">
-                    Mathematical Formula Duel
+                    Clash of Formulas
                   </div>
-                  <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white">
+                  <h1
+                    onClick={() => handleZeroTextTap('hero')}
+                    className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white select-none inline-block cursor-pointer"
+                  >
                     | Zero |
                   </h1>
                   <p className="text-slate-300 text-xs sm:text-sm leading-relaxed mt-1 max-w-xl">
-                    Steer your Target Number to exact <strong className="text-white">0</strong> — reach 0 to stay safe;{' '}
-                    <strong className="text-white">last player to zero loses</strong>.
+                    Steer your Target Number to exact{' '}
+                    <strong
+                      onClick={() => handleZeroTextTap('exact0')}
+                      className="text-white select-none cursor-pointer"
+                    >
+                      0
+                    </strong>{' '}
+                    — reach 0 to stay safe;{' '}
+                    <strong className="text-white">
+                      last player to{' '}
+                      <span
+                        onClick={() => handleZeroTextTap('loses')}
+                        className="select-none cursor-pointer"
+                      >
+                        zero
+                      </span>{' '}
+                      loses
+                    </strong>
+                    .
                   </p>
                 </div>
               </div>
@@ -2667,12 +2833,21 @@ export default function App() {
                       </button>
                     </div>
                   </div>
+                  <div className="rounded-xl bg-amber-500/10 border border-amber-400/30 px-3.5 py-2.5 text-[11px] sm:text-xs text-amber-100/90 leading-relaxed flex items-start gap-2">
+                    <Users className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                    <span>
+                      <strong className="text-amber-200">Online Server Notice (Runs on free web server):</strong>{' '}
+                      Hosted on a 512 MB RAM / 0.1 CPU tier — supports{' '}
+                      <strong className="text-white">~60–150 active online players</strong> smoothly (~15–30 rooms,
+                      max 6 players per room). Solo &amp; Same-Device modes run locally with no limit.
+                    </span>
+                  </div>
                 </div>
               )}
 
               {/* Solo & Arcade Mode Panel (shown when Solo format is active) */}
               {format === 'solo' && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setScreen('reflux')}
@@ -2689,6 +2864,25 @@ export default function App() {
                     </div>
                     <span className="text-[11px] text-rose-100/85 leading-snug">
                       Permute formula terms to overload math rivals.
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setScreen('academy')}
+                    className="btn-game-choice min-h-[84px] text-left p-3.5 rounded-xl bg-sky-600/20 hover:bg-sky-600/30 border border-sky-400/50 flex flex-col justify-between gap-1.5 shadow-[0_6px_18px_rgba(56,189,248,0.16)]"
+                  >
+                    <div className="flex items-center justify-between gap-2 w-full">
+                      <span className="inline-flex items-center gap-1.5 font-display font-bold text-sm sm:text-base text-white">
+                        <BookOpen className="w-4 h-4 text-sky-300 shrink-0" />
+                        <span>Card Academy</span>
+                      </span>
+                      <span className="font-mono-num text-[11px] font-bold text-sky-200">
+                        {academySave.masteredCardIds.length}/{CARD_ACADEMY_COUNT}
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-sky-100/85 leading-snug">
+                      Master cards, equations, interactions &amp; fun facts via quizzes &amp; flash cards.
                     </span>
                   </button>
 
@@ -2753,7 +2947,7 @@ export default function App() {
                 </button>
               )}
 
-              {/* Quiet Utility Footer */}
+              {/* Quiet Utility Footer + Bottom-Right Settings */}
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
                 <button
                   type="button"
@@ -2766,11 +2960,39 @@ export default function App() {
                 <a
                   href="/absolute-zero.html"
                   download="absolute-zero.html"
-                  title="Classic 32-card Duel & Same-Device standalone HTML; install app for all modes"
+                  title="Standalone 43-card Duel & Same-Device offline HTML (max 6 active cards)"
                   className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/12 font-semibold text-xs text-slate-300 inline-flex items-center whitespace-nowrap"
                 >
-                  Classic Offline HTML
+                  Offline Standalone HTML
                 </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSettings(false);
+                    setShowChat(true);
+                  }}
+                  aria-label="Open Rules Tutor"
+                  className="btn-game-play min-h-[40px] px-3.5 py-2 rounded-xl bg-amber-500/18 hover:bg-amber-500/28 border border-amber-400/45 font-semibold text-xs text-amber-200 inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <MessageCircleQuestion className="w-3.5 h-3.5 shrink-0" />
+                  <span>Rules Tutor</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowChat(false);
+                    setShowSettings((s) => !s);
+                  }}
+                  aria-label="Open Settings"
+                  className={`sm:ml-auto btn-game-play min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold border inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                    showSettings
+                      ? 'bg-amber-500 text-slate-950 border-amber-400'
+                      : 'bg-white/8 border-white/15 hover:bg-white/15 text-slate-100'
+                  }`}
+                >
+                  <Settings className="w-3.5 h-3.5 shrink-0" />
+                  <span>Settings</span>
+                </button>
               </div>
             </section>
           </main>
@@ -2870,7 +3092,7 @@ export default function App() {
                   <span>Solo &amp; Arcade (1P)</span>
                 </span>
                 <span className="block text-xs text-slate-300">
-                  Overflow Theorem, Series Sprint &amp; Daily Zero challenges.
+                  Overflow Theorem, Card Academy, Series Sprint &amp; Daily Zero.
                 </span>
               </button>
             </div>
@@ -3150,59 +3372,108 @@ export default function App() {
 
       {/* ==================== DAILY ZERO PUZZLE ==================== */}
       {screen === 'daily' && (
-        <DailyZeroView
-          soundEnabled={soundEnabled}
-          voiceEnabled={voiceEnabled}
-          fxSpeed={fxSpeed}
-          onBack={() => setScreen('start')}
-          onBestUpdated={(_dateKey, bestUsed) => setDailyBest(bestUsed)}
-        />
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center p-8 text-sm font-semibold text-slate-300">
+              Loading Daily Zero…
+            </div>
+          }
+        >
+          <DailyZeroView
+            soundEnabled={soundEnabled}
+            voiceEnabled={voiceEnabled}
+            fxSpeed={effectiveFxSpeed}
+            onBack={() => setScreen('start')}
+            onBestUpdated={(_dateKey, bestUsed) => setDailyBest(bestUsed)}
+          />
+        </Suspense>
       )}
 
       {/* ==================== ZERO RUSH SOLO SURVIVAL ==================== */}
       {screen === 'rush' && (
-        <ZeroRushView
-          soundEnabled={soundEnabled}
-          voiceEnabled={voiceEnabled}
-          fxSpeed={fxSpeed}
-          onBack={() => setScreen('start')}
-          onBestUpdated={(nextBest) => setRushBest(nextBest)}
-        />
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center p-8 text-sm font-semibold text-slate-300">
+              Loading Series Sprint…
+            </div>
+          }
+        >
+          <ZeroRushView
+            soundEnabled={soundEnabled}
+            voiceEnabled={voiceEnabled}
+            fxSpeed={effectiveFxSpeed}
+            onBack={() => setScreen('start')}
+            onBestUpdated={(nextBest) => setRushBest(nextBest)}
+          />
+        </Suspense>
       )}
 
       {/* ==================== OVERFLOW THEOREM ==================== */}
       {screen === 'reflux' && (
-        <RefluxRouletteView
-          soundEnabled={soundEnabled}
-          voiceEnabled={voiceEnabled}
-          fxSpeed={fxSpeed}
-          onBack={() => setScreen('start')}
-          onSaveUpdated={(nextSave) => setRefluxSave(nextSave)}
-        />
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center p-8 text-sm font-semibold text-slate-300">
+              Loading Overflow Theorem…
+            </div>
+          }
+        >
+          <RefluxRouletteView
+            soundEnabled={soundEnabled}
+            voiceEnabled={voiceEnabled}
+            fxSpeed={effectiveFxSpeed}
+            onBack={() => setScreen('start')}
+            onSaveUpdated={(nextSave) => setRefluxSave(nextSave)}
+          />
+        </Suspense>
+      )}
+
+      {/* ==================== CARD ACADEMY (SOLO LEARNING MODE) ==================== */}
+      {screen === 'academy' && (
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center p-8 text-sm font-semibold text-slate-300">
+              Loading Card Academy…
+            </div>
+          }
+        >
+          <CardAcademyView
+            soundEnabled={soundEnabled}
+            onBack={() => setScreen('start')}
+            onSaveUpdated={(nextSave) => setAcademySave(nextSave)}
+          />
+        </Suspense>
       )}
 
       {/* ==================== LAN / WI-FI LOBBY & TABLE ==================== */}
       {screen === 'lan' && lanRoom && (
-        <LanTable
-          room={lanRoom}
-          wsConnected={wsConnected}
-          soundEnabled={soundEnabled}
-          voiceEnabled={voiceEnabled}
-          fxSpeed={fxSpeed}
-          toast={lanToast}
-          selectedCardUid={lanSelectedCardUid}
-          selectedTargetIdx={lanSelectedTargetIdx}
-          onSelectCard={setLanSelectedCardUid}
-          onSelectTarget={setLanSelectedTargetIdx}
-          onSend={sendLanMessage}
-          onLeave={leaveLanRoom}
-          onCardClickTone={() => triggerTone(520, 0.06, 'triangle', 0.05)}
-        />
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center p-8 text-sm font-semibold text-slate-300">
+              Loading LAN Table…
+            </div>
+          }
+        >
+          <LanTable
+            room={lanRoom}
+            wsConnected={wsConnected}
+            soundEnabled={soundEnabled}
+            voiceEnabled={voiceEnabled}
+            fxSpeed={effectiveFxSpeed}
+            toast={lanToast}
+            selectedCardUid={lanSelectedCardUid}
+            selectedTargetIdx={lanSelectedTargetIdx}
+            onSelectCard={setLanSelectedCardUid}
+            onSelectTarget={setLanSelectedTargetIdx}
+            onSend={sendLanMessage}
+            onLeave={leaveLanRoom}
+            onCardClickTone={() => triggerTone(520, 0.06, 'triangle', 0.05)}
+          />
+        </Suspense>
       )}
 
       {/* ==================== DUEL MODE TABLE ==================== */}
       {screen === 'game' && game && game.format === 'duel' && topPlayer && bottomPlayer && activePlayer && duelTargetPlayer && (
-        <main className="relative z-10 flex-1 min-h-0 overflow-y-auto sm:overflow-visible w-full max-w-[1180px] mx-auto px-2 sm:px-6 py-1.5 sm:py-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col justify-between sm:justify-start gap-1.5 sm:gap-3">
+        <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain w-full max-w-[1180px] mx-auto px-2 sm:px-6 py-1.5 sm:py-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col justify-start gap-1.5 sm:gap-2.5">
           {renderChaosBanner(game)}
           {game.series.enabled && (
             <div className="rounded-xl arena-panel border border-white/15 px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2 flex-wrap text-xs sm:text-sm shrink-0">
@@ -3309,12 +3580,12 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="hidden sm:flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1 sm:gap-1.5">
                 {topPlayer.hand.map((c) => (
                   <div
                     key={c.uid}
                     aria-hidden="true"
-                    className="w-[46px] h-[64px] rounded-lg border border-white/20 bg-slate-900/90 flex items-center justify-center font-display text-sm text-amber-400/70"
+                    className="w-6 h-8 sm:w-8 sm:h-11 rounded-md sm:rounded-lg border border-white/20 bg-slate-900/90 flex items-center justify-center font-display text-[10px] sm:text-xs text-amber-400/70"
                   >
                     ∑
                   </div>
@@ -3324,20 +3595,20 @@ export default function App() {
           </section>
 
           {/* Compact Center Piles & Move Log */}
-          <section className="rounded-2xl bg-black/30 border border-white/12 p-1.5 sm:p-3 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-4 items-center shrink-0">
+          <section className="rounded-2xl bg-black/30 border border-white/12 p-1.5 sm:p-2.5 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-3 items-center shrink-0">
             <div className="flex flex-col items-center gap-0.5 sm:gap-1">
-              <span className="text-[9px] sm:text-xs font-semibold text-slate-300">Deck</span>
-              <div className="w-[42px] h-[56px] sm:w-[68px] sm:h-[92px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
-                <span className="font-mono-num text-sm sm:text-2xl font-extrabold text-amber-400 leading-none">
+              <span className="text-[9px] sm:text-[11px] font-semibold text-slate-300">Deck</span>
+              <div className="w-[42px] h-[56px] sm:w-[54px] sm:h-[72px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
+                <span className="font-mono-num text-sm sm:text-xl font-extrabold text-amber-400 leading-none">
                   {game.drawPile.length}
                 </span>
-                <span className="text-[8px] sm:text-[11px] text-slate-300 mt-0.5">cards</span>
+                <span className="text-[8px] sm:text-[10px] text-slate-300 mt-0.5">cards</span>
               </div>
             </div>
 
             <div className="flex flex-col items-center gap-0.5 sm:gap-1">
-              <span className="text-[9px] sm:text-xs font-semibold text-slate-300">Discard</span>
-              <div className="w-[42px] h-[56px] sm:w-[68px] sm:h-[92px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
+              <span className="text-[9px] sm:text-[11px] font-semibold text-slate-300">Discard</span>
+              <div className="w-[42px] h-[56px] sm:w-[54px] sm:h-[72px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
                 {game.discardPile.length === 0 ? (
                   <span className="text-[9px] sm:text-xs text-slate-400">Empty</span>
                 ) : (
@@ -3443,7 +3714,7 @@ export default function App() {
                       <div
                         key={c.uid}
                         aria-hidden="true"
-                        className="w-full min-w-0 sm:w-[98px] md:w-[104px] lg:w-[120px] h-[82px] sm:h-[136px] md:h-[144px] lg:h-[160px] rounded-xl border border-white/20 bg-slate-900 flex items-center justify-center font-display text-2xl text-amber-400/60"
+                        className="w-full min-w-0 sm:w-[92px] md:w-[98px] lg:w-[106px] h-[82px] sm:h-[120px] md:h-[126px] lg:h-[132px] rounded-xl border border-white/20 bg-slate-900 flex items-center justify-center font-display text-2xl text-amber-400/60"
                       >
                         ∑
                       </div>
@@ -3548,7 +3819,7 @@ export default function App() {
 
       {/* ==================== MULTIPLAYER MODE (3–6 PLAYERS, OWN TARGETS) ==================== */}
       {screen === 'game' && game && game.format === 'multi' && bottomPlayer && activePlayer && multiTargetPlayer && (
-        <main className="relative z-10 flex-1 min-h-0 overflow-y-auto sm:overflow-visible w-full max-w-[1180px] mx-auto px-2 sm:px-6 py-1.5 sm:py-3.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col justify-between sm:justify-start gap-1.5 sm:gap-3">
+        <main className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain w-full max-w-[1180px] mx-auto px-2 sm:px-6 py-1.5 sm:py-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col justify-start gap-1.5 sm:gap-2.5">
           {renderChaosBanner(game)}
           {/* Compact Player Targets Arena (2 cols for <=4P, 3 cols for 5-6P on mobile; 3 cols on tablet & desktop) */}
           <section className="flex flex-col gap-1 sm:gap-1.5 shrink-0">
@@ -3573,7 +3844,7 @@ export default function App() {
                       if (!canInteract || p.finished) return;
                       setGame((prev) => (prev ? { ...prev, selectedTargetIdx: p.idx, toast: null } : prev));
                     }}
-                    className={`relative min-h-[54px] sm:min-h-[82px] text-left rounded-xl sm:rounded-2xl p-1.5 sm:p-3.5 border transition-all duration-200 active:scale-[0.98] ${
+                    className={`relative min-h-[54px] sm:min-h-[68px] text-left rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 border transition-all duration-200 active:scale-[0.98] ${
                       isImpacted
                         ? activeFx?.hitZero
                           ? 'z-[35] bg-[#030b08]/95 border-emerald-300 ring-4 ring-emerald-400/40 scale-[1.01]'
@@ -3629,8 +3900,8 @@ export default function App() {
                         </span>
                       </div>
 
-                      <div className="flex items-baseline justify-between gap-1 bg-black/35 border border-white/10 rounded-lg sm:rounded-xl px-2 sm:px-3.5 py-0.5 sm:py-2">
-                        <span className="font-display font-extrabold text-base sm:text-3xl text-white font-mono-num">
+                      <div className="flex items-baseline justify-between gap-1 bg-black/35 border border-white/10 rounded-lg sm:rounded-xl px-2 sm:px-3 py-0.5 sm:py-1.5">
+                        <span className="font-display font-extrabold text-base sm:text-2xl text-white font-mono-num">
                           {formatValue(p.value)}
                         </span>
                         {approx && <span className="font-mono-num text-[9px] sm:text-[11px] text-slate-300">{approx}</span>}
@@ -3652,20 +3923,20 @@ export default function App() {
           </section>
 
           {/* Compact Center Piles & Move Log */}
-          <section className="rounded-2xl bg-black/30 border border-white/12 p-1.5 sm:p-3 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-4 items-center shrink-0">
+          <section className="rounded-2xl bg-black/30 border border-white/12 p-1.5 sm:p-2.5 grid grid-cols-[auto_auto_1fr] gap-2 sm:gap-3 items-center shrink-0">
             <div className="flex flex-col items-center gap-0.5 sm:gap-1">
-              <span className="text-[9px] sm:text-xs font-semibold text-slate-300">Deck</span>
-              <div className="w-[42px] h-[56px] sm:w-[68px] sm:h-[92px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
-                <span className="font-mono-num text-sm sm:text-2xl font-extrabold text-amber-400 leading-none">
+              <span className="text-[9px] sm:text-[11px] font-semibold text-slate-300">Deck</span>
+              <div className="w-[42px] h-[56px] sm:w-[54px] sm:h-[72px] rounded-xl bg-slate-900 border-2 border-amber-400/45 flex flex-col items-center justify-center shadow-[2px_2px_0_#091410,4px_4px_0_rgba(255,255,255,0.12)]">
+                <span className="font-mono-num text-sm sm:text-xl font-extrabold text-amber-400 leading-none">
                   {game.drawPile.length}
                 </span>
-                <span className="text-[8px] sm:text-[11px] text-slate-300 mt-0.5">cards</span>
+                <span className="text-[8px] sm:text-[10px] text-slate-300 mt-0.5">cards</span>
               </div>
             </div>
 
             <div className="flex flex-col items-center gap-0.5 sm:gap-1">
-              <span className="text-[9px] sm:text-xs font-semibold text-slate-300">Discard</span>
-              <div className="w-[42px] h-[56px] sm:w-[68px] sm:h-[92px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
+              <span className="text-[9px] sm:text-[11px] font-semibold text-slate-300">Discard</span>
+              <div className="w-[42px] h-[56px] sm:w-[54px] sm:h-[72px] rounded-xl border border-dashed border-white/25 bg-white/5 flex items-center justify-center overflow-hidden">
                 {game.discardPile.length === 0 ? (
                   <span className="text-[9px] sm:text-xs text-slate-400">Empty</span>
                 ) : (
@@ -3736,7 +4007,7 @@ export default function App() {
                     <div
                       key={c.uid}
                       aria-hidden="true"
-                      className="w-full min-w-0 sm:w-[98px] md:w-[104px] lg:w-[120px] h-[82px] sm:h-[136px] md:h-[144px] lg:h-[160px] rounded-xl border border-white/20 bg-slate-900 flex items-center justify-center font-display text-2xl text-amber-400/60"
+                      className="w-full min-w-0 sm:w-[92px] md:w-[98px] lg:w-[106px] h-[82px] sm:h-[120px] md:h-[126px] lg:h-[132px] rounded-xl border border-white/20 bg-slate-900 flex items-center justify-center font-display text-2xl text-amber-400/60"
                     >
                       ∑
                     </div>
@@ -3840,103 +4111,247 @@ export default function App() {
         </main>
       )}
 
-      {/* How to Play Modal */}
+      {/* Beginner-Friendly Tabbed How to Play Modal */}
       {showHowTo && (
         <div
           onClick={() => setShowHowTo(false)}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-5"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5"
           role="dialog"
           aria-modal="true"
+          aria-label="How to Play"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#0d3528] border border-white/20 p-5 sm:p-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl animate-panel-in"
+            className="w-full max-w-xl max-h-[90dvh] overflow-y-auto overscroll-contain rounded-2xl bg-[#0d3528] border border-white/20 p-4 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl animate-panel-in space-y-4"
           >
-            <h2 className="font-display text-2xl font-bold mb-3">How to Play</h2>
-            <div className="text-sm text-slate-200 leading-relaxed space-y-2.5 mb-6">
-              <p>
-                <strong>Objective:</strong> Every player starts with their own Target Number. Reach{' '}
-                <strong>exact 0</strong> to become safe. Play continues until one player remains—the{' '}
-                <strong>last player to zero loses</strong>! If the draw pile empties first, the unfinished player
-                farthest from 0 loses.
-              </p>
-              <p>
-                <strong>Your Turn:</strong> Click a card, select <strong>your own</strong> or{' '}
-                <strong>any active opponent&apos;s</strong> Target Number, and pick an action (or{' '}
-                <strong>Discard &amp; Pass</strong>), then draw 1 card.
-              </p>
-              <ul className="list-disc pl-5 space-y-1.5">
-                <li>
-                  <strong>Numbers (1–8, √2, e, π):</strong> Add or subtract (all doubled by <strong>Δ ×2</strong>).
-                </li>
-                <li>
-                  <strong>Operations &amp; Formulas (×2, ÷2, x², √, x³, ∛x, x!, |x|, 2ˣ, ⌊x⌋, ln, sin, cos):</strong>{' '}
-                  Scale, square/cube, take square or cube roots, factorials (<strong>x!</strong> for 0–12, 0! = 1),
-                  absolute value/modulus (<strong>|x|</strong>), powers of 2 (<strong>2ˣ</strong>), floor, or ln.
-                </li>
-                <li>
-                  <strong>Specials &amp; Effects (0, Σ, i, ∫, d/dx, lim, Δ, ∇, ∅, ⊂, ⇄):</strong> <strong>0</strong>{' '}
-                  sets x⁰=1; <strong>i</strong> plays +i, −i, ×i, ×(−i), or ×i² (−z); <strong>∅</strong> blocks an
-                  opponent&apos;s next turn; <strong>⊂</strong> reduces their hand to 2 until their next turn;{' '}
-                  <strong>⇄</strong> swaps Target Numbers! <strong>∫</strong> curses with +e &amp; blocks{' '}
-                  <strong>d/dx</strong>; <strong>Δ</strong> applies a 2× next-number curse; <strong>lim</strong>{' '}
-                  shields against ×2/x²/x³; <strong>∇</strong> purges curses/shields &amp; halves.
-                </li>
-                <li>
-                  <strong>Empty Hand Rule:</strong> Any player left with <strong>0 cards</strong> immediately draws{' '}
-                  <strong>3 cards</strong> and skips their turn!
-                </li>
-                <li>
-                  <strong>Last Chance Turn (2 Players):</strong> If the first player reaches exact 0 on their own turn,
-                  the second player gets one final turn (even with an empty draw pile, ignoring <strong>∅</strong>).
-                  Reaching 0 makes it a <strong>Draw!</strong>; otherwise they lose.
-                </li>
-                <li>
-                  <strong>Modes, Replay &amp; Daily Zero:</strong> Choose <strong>Easy / Normal / Hard</strong> CPU,
-                  play a <strong>Best of 3</strong> duel (1 pt per win, +1 bonus when zeroing with{' '}
-                  <strong>1, 2, 3, 5, 8, √2, e, π, Σ</strong>, alternating first turn, deciding game on ties), inspect
-                  turn-by-turn charts via <strong>View replay</strong>, or solve today&apos;s seeded{' '}
-                  <strong>Daily Zero</strong> puzzle!
-                </li>
-                <li>
-                  <strong>Game Modes (Linear Standard, Delta Blitz, Chain Rule 2×, Chaos Theorem, Series Sprint, Overflow Theorem):</strong>
-                  <ul className="list-disc pl-5 mt-1 space-y-1">
-                    <li>
-                      <strong>Linear Standard:</strong> 30s turn clock, targets 16–24, classic 32-card formula deck!
-                    </li>
-                    <li>
-                      <strong>Delta Blitz (dt→0):</strong> 10s turn shot clock, targets 10–16, draw 2/turn, d/dx max 6, no Last Chance!
-                    </li>
-                    <li>
-                      <strong>Chain Rule (2×):</strong> 25s per play, play <strong>2 cards every turn</strong>, targets 40–64, 6-card hand, draw 2, plus <strong>×3</strong>, <strong>⊙</strong> &amp; <strong>⏩</strong> cards!
-                    </li>
-                    <li>
-                      <strong>Series Sprint (Solo):</strong> Clear escalating targets within 60 seconds (+12s per clear) using Reroll or Skip!
-                    </li>
-                    <li>
-                      <strong>Overflow Theorem:</strong> High-stakes equation duel vs math challengers like <strong>Modulo Imp</strong>! Permute 3 formula terms, push your rival past their Critical Limit (+10 over = Supercritical 2× Credits!), and raise your Formula Load Σx to unlock stronger Theorem Tricks!
-                    </li>
-                  </ul>
-                </li>
-                <li>
-                  <strong>Chaos Mode:</strong> Optional ruleset (local &amp; LAN) with <strong>28–42</strong> starts,{' '}
-                  <strong>6-card max hand</strong> (excess cards are drawn and applied to <strong>every player</strong>!),{' '}
-                  <strong>sin/cos/0</strong> formulas adding <strong>+3</strong>, <strong>⇄</strong> swapping hands too,{' '}
-                  <strong>11 Chaos cards</strong> (<strong>⚅</strong> Chaos Die, <strong>✹</strong> Detonate,{' '}
-                  <strong>☞</strong> Pickpocket, <strong>☣</strong> Plague, <strong>×3</strong> Overload,{' '}
-                  <strong>↯</strong> Storm Caller, <strong>☠</strong> Blood Pact, <strong>⊙</strong> Event Horizon,{' '}
-                  <strong>⏩</strong> Double Turn, <strong>❖</strong> Card Morph, <strong>☢</strong> Nuclear), and a
-                  random <strong>Chaos World Event</strong> every 4 turns (including <strong>◈ Chaos Draw</strong> — draws a random card from the draw pile and applies it to every player)!
-                </li>
-              </ul>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold text-white">
+                  How to Play
+                </h2>
+                <p className="text-xs text-slate-300">
+                  Learn the basics in 30 seconds — tap a tab below.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHowTo(false)}
+                aria-label="Close How to Play"
+                className="min-w-[42px] min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 flex items-center justify-center text-slate-200 shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowHowTo(false)}
-              className="w-full sm:w-auto min-h-[46px] px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-bold text-sm transition-all"
-            >
-              Got It
-            </button>
+
+            {/* 3 Scannable Tabs */}
+            <div className="grid grid-cols-3 gap-1.5 bg-black/25 p-1 rounded-xl border border-white/10">
+              {(
+                [
+                  { id: 'start', label: 'Quick Start' },
+                  { id: 'cards', label: 'Card Families' },
+                  { id: 'modes', label: 'Modes & Rules' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setHowToTab(tab.id)}
+                  className={`min-h-[40px] px-2 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                    howToTab === tab.id
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'text-slate-200 hover:bg-white/10'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {howToTab === 'start' && (
+              <div className="space-y-3 text-sm text-slate-200">
+                <div className="rounded-xl bg-emerald-950/65 border border-emerald-400/40 p-3.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-1">
+                    Main Goal
+                  </div>
+                  <p className="text-sm text-white leading-relaxed">
+                    Every player gets a Target Number (starts at <strong>16–24</strong>). Reach{' '}
+                    <strong>exact 0</strong> to be Safe — <strong>the last player to reach 0 loses!</strong>
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                    On Your Turn (3 Easy Steps)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="rounded-xl bg-white/6 border border-white/12 p-3">
+                      <div className="font-mono-num text-xs font-extrabold text-amber-300 mb-0.5">
+                        1 · Pick a Card
+                      </div>
+                      <p className="text-xs text-slate-200 leading-snug">
+                        Tap any card in your hand (max <strong>6 active cards</strong>).
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white/6 border border-white/12 p-3">
+                      <div className="font-mono-num text-xs font-extrabold text-sky-300 mb-0.5">
+                        2 · Pick a Target
+                      </div>
+                      <p className="text-xs text-slate-200 leading-snug">
+                        Help <strong>yourself</strong> get closer to 0, or push a <strong>rival</strong> farther away.
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white/6 border border-white/12 p-3">
+                      <div className="font-mono-num text-xs font-extrabold text-emerald-300 mb-0.5">
+                        3 · Play or Pass
+                      </div>
+                      <p className="text-xs text-slate-200 leading-snug">
+                        Apply an equation (or <strong>Discard &amp; Pass</strong>), then draw up to 6 max.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-black/25 border border-white/12 p-3.5 space-y-2 text-xs text-slate-200 leading-relaxed">
+                  <div className="font-bold text-white">3 Rules to Remember:</div>
+                  <p>
+                    • <strong>6-Card Hand Limit:</strong> In all match modes (except Solo &amp; Arcade), you can hold at most{' '}
+                    <strong>6 active cards</strong>.
+                  </p>
+                  <p>
+                    • <strong>Empty Hand = Refill 3 &amp; Skip:</strong> Dropping to <strong>0 cards</strong> automatically draws 3 cards and skips your next turn.
+                  </p>
+                  <p>
+                    • <strong>2P Last Chance / Empty Deck:</strong> In 2-player matches, if Player 1 reaches 0 first, Player 2 gets 1 final shot for a{' '}
+                    <strong>Draw</strong> (ignoring <strong>∅</strong>). If the deck empties, the farthest target from 0 loses.
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-sky-500/12 border border-sky-400/35 p-3 flex items-center justify-between gap-3 flex-wrap">
+                  <div className="text-xs text-sky-100">
+                    Want hands-on practice with every formula &amp; interaction?
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowHowTo(false);
+                      setFormat('solo');
+                      setScreen('academy');
+                    }}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs whitespace-nowrap"
+                  >
+                    Open Card Academy →
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {howToTab === 'cards' && (
+              <div className="space-y-2.5 text-xs sm:text-sm text-slate-200">
+                <div className="rounded-xl bg-white/6 border border-amber-400/30 p-3">
+                  <div className="font-display font-bold text-amber-200 mb-0.5">
+                    Numbers &amp; Constants · 1, 2, 3, 5, 8, √2, e, π
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Add or subtract directly on any target (<strong>doubled 2×</strong> by <strong>Δ ×2</strong>). Constants also bring exact powers: <strong>√2</strong> does <strong>×√2 / ÷√2</strong>, <strong>e</strong> does <strong>×e / eˣ (0–5) / ÷e</strong>, and <strong>π</strong> does <strong>×π / ×π/2 / ÷π</strong>!
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-white/6 border border-orange-400/30 p-3">
+                  <div className="font-display font-bold text-orange-200 mb-0.5">
+                    Operations · ×2, ÷2, x², √, x³, ∛x, x!, |x|, 2ˣ, ⌊x⌋
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Double, halve (rounded), square/cube, take square or cube roots (<strong>√-1 = i</strong>), factorials (<strong>0!=1</strong>), absolute/modulus <strong>|z|</strong>, powers of 2, or round down with Floor <strong>⌊x⌋</strong> (erases √2, e, π).
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-white/6 border border-teal-400/30 p-3">
+                  <div className="font-display font-bold text-teal-200 mb-0.5">
+                    Functions · ln, sin, cos
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Shrink huge positive/real targets fast: <strong>ln(1) = 0</strong>, <strong>ln(eᵏ) = k</strong>, and <strong>sin / cos</strong> hit exact <strong>0</strong> at π multiples or round to <strong>±1</strong> (plus <strong>+3</strong> in Chaos Mode).
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-white/6 border border-violet-400/30 p-3">
+                  <div className="font-display font-bold text-violet-200 mb-0.5">
+                    Calculus &amp; Complex · d/dx, ∫, lim, ∇, i
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    <strong>d/dx</strong> snaps <strong>|z| ≤ 10</strong> straight to <strong>0</strong> (or lifts <strong>∫</strong>). <strong>∫</strong> curses with <strong>+e</strong> and blocks <strong>d/dx</strong>. <strong>lim</strong> nudges 1 closer &amp; shields <strong>×2/x²/x³</strong>. <strong>∇</strong> purges effects &amp; halves (or zeros <strong>|z| ≤ 5</strong>). <strong>i</strong> adds, rotates, surges (<strong>×2i</strong>), negates (<strong>×i²</strong>), or drops <strong>i</strong> with <strong>Re(z)</strong>.
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-white/6 border border-emerald-400/30 p-3">
+                  <div className="font-display font-bold text-emerald-200 mb-0.5">
+                    Specials · 0, Σ, Δ, ∅, ⊂, ⇄
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    <strong>0</strong> sets x⁰ = 1 · <strong>Σ</strong> adds/subtracts hand integers · <strong>Δ</strong> shifts ±2 + 2× curse · <strong>∅</strong> skips rival&apos;s turn · <strong>⊂</strong> seals hand to 2 for 1 turn · <strong>⇄</strong> swaps targets &amp; effects (and hands in Chaos!).
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {howToTab === 'modes' && (
+              <div className="space-y-2.5 text-xs sm:text-sm text-slate-200">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-white/6 border border-white/12 p-3">
+                    <div className="font-display font-bold text-white mb-0.5">Linear Standard</div>
+                    <p className="text-xs text-slate-300">
+                      30s clock · Start 16–24 · 32-card deck · max 6 active cards.
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-amber-500/12 border border-amber-400/35 p-3">
+                    <div className="font-display font-bold text-amber-200 mb-0.5">Delta Blitz (dt→0)</div>
+                    <p className="text-xs text-slate-300">
+                      10s shot clock · Start 10–16 · draw 2/turn (max 6) · d/dx ≤ 6.
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-violet-500/12 border border-violet-400/35 p-3">
+                    <div className="font-display font-bold text-violet-200 mb-0.5">Chain Rule (2×)</div>
+                    <p className="text-xs text-slate-300">
+                      25s/play · Play <strong>2 cards/turn</strong> · Start 40–64 · includes ×3, ⊙ &amp; ⏩.
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-red-500/15 border border-red-400/40 p-3">
+                    <div className="font-display font-bold text-red-200 mb-0.5">Chaos Theorem</div>
+                    <p className="text-xs text-slate-300">
+                      Start 28–42 · <strong>11 Chaos cards</strong> · World Event every 4 turns · excess past 6 cards hits everyone!
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-white/6 border border-white/12 p-3 space-y-1">
+                  <div className="font-display font-bold text-emerald-200">
+                    Best of 3, LAN &amp; Match Replay
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    In <strong>Best of 3</strong> duels, winning scores 1 pt (+1 bonus when zeroing with <strong>1–8, √2, e, π, Σ</strong>). Play cross-device via <strong>LAN / Wi-Fi</strong> Room Codes and inspect distance graphs via <strong>View Replay</strong>.
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-sky-500/10 border border-sky-400/30 p-3 space-y-1">
+                  <div className="font-display font-bold text-sky-200">
+                    Solo &amp; Arcade (No 6-Card Match Cap)
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    <strong>Overflow Theorem</strong> (equation duels vs rivals), <strong>Card Academy</strong> (Flash Cards + Live Formula Lab + MC + Card ID quizzes), <strong>Series Sprint</strong> (60s survival), and <strong>Daily Zero</strong> (seeded daily puzzle).
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setShowHowTo(false)}
+                className="w-full sm:w-auto min-h-[46px] px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-bold text-sm transition-all"
+              >
+                Got It
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -4107,17 +4522,7 @@ export default function App() {
           made by Mark Jeve
         </footer>
       )}
-      {!showChat && !isHandoffCurtainOpen && screen === 'start' && (
-        <button
-          type="button"
-          onClick={() => setShowChat(true)}
-          aria-label="Open Rules and Math Tutor"
-          className="hidden sm:inline-flex fixed bottom-4 right-4 z-[55] min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm shadow-xl items-center gap-2 transition-transform hover:-translate-y-0.5"
-        >
-          <MessageCircleQuestion className="w-4 h-4" />
-          Rules Tutor
-        </button>
-      )}
+
 
       {chatEverOpened && (
         <ModalErrorBoundary onReset={() => setShowChat(false)}>
@@ -4125,13 +4530,15 @@ export default function App() {
             <RulesChatbot
               open={showChat && !isHandoffCurtainOpen}
               onClose={() => setShowChat(false)}
+              resetToken={chatResetSeq}
+              onTriggerSecretVideo={() => setSecretVideoOpen(true)}
               context={{
                 screen:
                   screen === 'lan'
                     ? lanRoom?.phase === 'playing'
                       ? 'game'
                       : 'start'
-                    : screen === 'daily' || screen === 'rush' || screen === 'reflux'
+                    : screen === 'daily' || screen === 'rush' || screen === 'reflux' || screen === 'academy'
                     ? 'game'
                     : screen,
                 format: screen === 'lan' ? 'multi' : game?.format ?? (format === 'lan' || format === 'solo' ? 'duel' : format),
@@ -4181,6 +4588,84 @@ export default function App() {
           />
           <ChaosEventWindow event={chaosNotice} onDismiss={dismissChaosNotice} />
         </>
+      )}
+      {zeroEggRunId > 0 && (
+        <div
+          key={`zero-egg-${zeroEggRunId}`}
+          aria-hidden="true"
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget) {
+              if (zeroEggTimeoutRef.current !== undefined) {
+                window.clearTimeout(zeroEggTimeoutRef.current);
+                zeroEggTimeoutRef.current = undefined;
+              }
+              setZeroEggRunId(0);
+            }
+          }}
+          className="fixed inset-0 z-[95] pointer-events-none bg-black/80 flex items-center justify-center p-4 egg-backdrop-4s"
+        >
+          <div className="relative flex items-center justify-center">
+            <div className="absolute -inset-8 rounded-full bg-radial from-sky-400/25 via-indigo-500/15 to-transparent blur-2xl egg-aura-4s" />
+            <img
+              src="/assets/aistudio/Gemini_Generated_Image_0c352e1b.jpeg"
+              alt="Absolute Zero"
+              className="relative max-w-[90vw] max-h-[85dvh] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.85)] object-contain border border-white/20 egg-image-4s"
+            />
+          </div>
+        </div>
+      )}
+
+      {muteEggRunId > 0 && (
+        <div
+          key={`mute-egg-${muteEggRunId}`}
+          aria-hidden="true"
+          className="fixed inset-0 z-[96] pointer-events-none flex items-center justify-center px-6"
+        >
+          <div
+            onAnimationEnd={(e) => {
+              if (e.target === e.currentTarget) {
+                if (muteEggTimeoutRef.current !== undefined) {
+                  window.clearTimeout(muteEggTimeoutRef.current);
+                  muteEggTimeoutRef.current = undefined;
+                }
+                setMuteEggRunId(0);
+              }
+            }}
+            className="egg-text-card-4s px-9 py-5 rounded-2xl bg-black/75 backdrop-blur-md border border-sky-400/40 shadow-[0_24px_80px_rgba(2,132,199,0.28)] text-center"
+          >
+            <div className="egg-text-sheen-4s" />
+            <span className="egg-text-glyph-4s relative font-display text-3xl sm:text-5xl font-extrabold uppercase text-sky-200 drop-shadow-[0_0_26px_rgba(56,189,248,0.65)]">
+              Absolute Zero
+            </span>
+          </div>
+        </div>
+      )}
+
+      {secretVideoOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Absolute Zero Secret Video"
+          className="fixed inset-0 z-[100] bg-black flex items-center justify-center"
+        >
+          <video
+            src="/assets/aistudio/Secret_ca42cd96.mp4"
+            controls
+            autoPlay
+            playsInline
+            onEnded={closeSecretVideo}
+            className="w-full h-full object-contain bg-black"
+          />
+          <button
+            type="button"
+            onClick={closeSecretVideo}
+            aria-label="Close secret video"
+            className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-[101] min-w-[44px] min-h-[44px] px-3.5 py-2 rounded-xl bg-black/75 hover:bg-black/95 border border-white/25 text-white font-bold text-xs inline-flex items-center gap-1.5 backdrop-blur-sm"
+          >
+            <X className="w-4 h-4" />
+            <span>Close</span>
+          </button>
+        </div>
       )}
     </div>
   );

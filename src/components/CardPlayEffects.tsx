@@ -326,14 +326,14 @@ export const DuelCard = React.memo(
       }}
       className={`group relative overflow-hidden flex flex-col justify-between text-center select-none rounded-xl bg-gradient-to-b ${theme.cardBgClass} border-2 transition-[transform,border-color,box-shadow] duration-150 ease-out shrink-0 ${
         compact
-          ? 'w-[42px] sm:w-[68px] h-[56px] sm:h-[92px] p-0.5 sm:p-1.5 pointer-events-none border-white/25'
+          ? 'w-[42px] sm:w-[54px] h-[56px] sm:h-[72px] p-0.5 sm:p-1 pointer-events-none border-white/25'
           : fluidMobile
-          ? `w-full min-w-0 sm:w-[98px] md:w-[104px] lg:w-[120px] ${
+          ? `w-full min-w-0 sm:w-[92px] md:w-[98px] lg:w-[106px] ${
               denseMobile
-                ? 'min-h-[82px] p-1 sm:p-2'
-                : 'min-h-[78px] p-1.5 sm:p-2'
-            } sm:min-h-[136px] md:min-h-[144px] lg:min-h-[160px] shadow-[0_6px_16px_rgba(0,0,0,0.45)] active:scale-[0.95]`
-          : 'snap-start w-[84px] sm:w-[98px] md:w-[104px] lg:w-[120px] min-h-[116px] sm:min-h-[136px] md:min-h-[144px] lg:min-h-[160px] p-1.5 sm:p-2 shadow-[0_8px_20px_rgba(0,0,0,0.45)] active:scale-[0.95]'
+                ? 'min-h-[82px] p-1 sm:p-1.5'
+                : 'min-h-[78px] p-1.5 sm:p-1.5'
+            } sm:min-h-[120px] md:min-h-[126px] lg:min-h-[132px] shadow-[0_6px_16px_rgba(0,0,0,0.45)] active:scale-[0.95]`
+          : 'snap-start w-[84px] sm:w-[92px] md:w-[98px] lg:w-[106px] min-h-[112px] sm:min-h-[120px] md:min-h-[126px] lg:min-h-[132px] p-1.5 sm:p-2 shadow-[0_8px_20px_rgba(0,0,0,0.45)] active:scale-[0.95]'
       } ${
         isSelected
           ? m.type === 'chaos'
@@ -418,41 +418,41 @@ export const DuelCard = React.memo(
           aria-hidden="true"
           className={`pointer-events-none absolute rounded-full border ${theme.medallionClass} ${
             compact
-              ? 'w-7 h-7 sm:w-10 sm:h-10'
+              ? 'w-7 h-7 sm:w-9 sm:h-9'
               : fluidMobile && denseMobile
-              ? 'w-8 h-8 sm:w-14 sm:h-14 lg:w-[70px] lg:h-[70px]'
+              ? 'w-8 h-8 sm:w-12 sm:h-12 lg:w-[58px] lg:h-[58px]'
               : fluidMobile
-              ? 'w-9 h-9 sm:w-14 sm:h-14 lg:w-[70px] lg:h-[70px]'
-              : 'w-11 h-11 sm:w-14 sm:h-14 lg:w-[70px] lg:h-[70px]'
+              ? 'w-9 h-9 sm:w-12 sm:h-12 lg:w-[58px] lg:h-[58px]'
+              : 'w-11 h-11 sm:w-12 sm:h-12 lg:w-[58px] lg:h-[58px]'
           }`}
         />
         <span
           aria-hidden="true"
           className={`pointer-events-none absolute rounded-full border border-dashed opacity-35 ${theme.frameClass} ${
             compact
-              ? 'w-5 h-5 sm:w-8 sm:h-8'
+              ? 'w-5 h-5 sm:w-7 sm:h-7'
               : fluidMobile && denseMobile
-              ? 'w-6 h-6 sm:w-11 sm:h-11 lg:w-[56px] lg:h-[56px]'
+              ? 'w-6 h-6 sm:w-9 sm:h-9 lg:w-[46px] lg:h-[46px]'
               : fluidMobile
-              ? 'w-7 h-7 sm:w-11 sm:h-11 lg:w-[56px] lg:h-[56px]'
-              : 'w-9 h-9 sm:w-11 sm:h-11 lg:w-[56px] lg:h-[56px]'
+              ? 'w-7 h-7 sm:w-9 sm:h-9 lg:w-[46px] lg:h-[46px]'
+              : 'w-9 h-9 sm:w-9 sm:h-9 lg:w-[46px] lg:h-[46px]'
           }`}
         />
         <div
           className={`relative font-mono-num font-extrabold leading-none ${theme.symbolClass} ${
             compact
-              ? 'text-sm sm:text-2xl'
+              ? 'text-sm sm:text-xl'
               : fluidMobile && denseMobile
               ? m.sym.length >= 3
-                ? 'text-[1.05rem] sm:text-[1.7rem] lg:text-[2rem]'
-                : 'text-[1.45rem] sm:text-[2.4rem] lg:text-[2.8rem]'
+                ? 'text-[1.05rem] sm:text-[1.5rem] lg:text-[1.75rem]'
+                : 'text-[1.45rem] sm:text-[2.1rem] lg:text-[2.4rem]'
               : fluidMobile
               ? m.sym.length >= 3
-                ? 'text-[1.15rem] sm:text-[1.7rem] lg:text-[2rem]'
-                : 'text-[1.6rem] sm:text-[2.4rem] lg:text-[2.8rem]'
+                ? 'text-[1.15rem] sm:text-[1.5rem] lg:text-[1.75rem]'
+                : 'text-[1.6rem] sm:text-[2.1rem] lg:text-[2.4rem]'
               : m.sym.length >= 3
-              ? 'text-[1.35rem] sm:text-[1.7rem] lg:text-[2rem]'
-              : 'text-[1.95rem] sm:text-[2.4rem] lg:text-[2.8rem]'
+              ? 'text-[1.35rem] sm:text-[1.5rem] lg:text-[1.75rem]'
+              : 'text-[1.95rem] sm:text-[2.1rem] lg:text-[2.4rem]'
           }`}
         >
           {m.sym}

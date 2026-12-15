@@ -1,5 +1,5 @@
 import { ActionOption } from './cards';
-import { distanceToZero, isZero, MathValue } from './mathEngine';
+import { distanceToZero, hasImaginary, hasIrrational, isZero, MathValue } from './mathEngine';
 
 export type ActionTone = 'best' | 'good' | 'neutral' | 'bad' | 'worst' | 'blocked';
 
@@ -94,6 +94,22 @@ function scoreAction(
   const gainsDelta = !targetDeltaActive && act.nextDelta === true;
   if (gainsDelta) {
     score += isSelfTarget ? 1.0 : 0;
+  }
+
+  const gainsImaginary = !hasImaginary(targetValue) && hasImaginary(act.nextVal);
+  const losesImaginary = hasImaginary(targetValue) && !hasImaginary(act.nextVal);
+  if (gainsImaginary) {
+    score += isSelfTarget ? -0.4 : 0.4;
+  } else if (losesImaginary) {
+    score += isSelfTarget ? 0.4 : -0.4;
+  }
+
+  const gainsIrrational = !hasIrrational(targetValue) && hasIrrational(act.nextVal);
+  const losesIrrational = hasIrrational(targetValue) && !hasIrrational(act.nextVal);
+  if (gainsIrrational) {
+    score += isSelfTarget ? -0.25 : 0.25;
+  } else if (losesIrrational) {
+    score += isSelfTarget ? 0.25 : -0.25;
   }
 
   return score;
@@ -228,6 +244,11 @@ export function getActionTones(
       };
     }
 
+    const gainsImaginary = !hasImaginary(targetValue) && hasImaginary(act.nextVal);
+    const losesImaginary = hasImaginary(targetValue) && !hasImaginary(act.nextVal);
+    const losesIrrational = hasIrrational(targetValue) && !hasIrrational(act.nextVal);
+    const sameDist = Math.abs(distanceToZero(act.nextVal) - distanceToZero(targetValue)) <= eps;
+
     if (score > eps) {
       const isTop = score >= maxLegal - eps;
       const tone: ActionTone = isTop ? 'best' : 'good';
@@ -236,6 +257,12 @@ export function getActionTones(
         className: TONE_CLASSES[tone],
         hint: losesCurse && isSelfTarget
           ? 'Good — lifts your ∫ curse & irrationals'
+          : sameDist && gainsImaginary && !isSelfTarget
+          ? 'Good — forces opponent into imaginary i (blocks ln, sin, cos, ⌊x⌋, x!, 2ˣ)'
+          : losesImaginary && isSelfTarget
+          ? 'Good — returns your target to real numbers'
+          : losesIrrational && isSelfTarget
+          ? 'Good — clears irrational terms & shrinks closer to 0'
           : isSelfTarget
           ? 'Good — moves your target closer to 0'
           : 'Good — pushes opponent farther from 0',
@@ -249,6 +276,8 @@ export function getActionTones(
       className: TONE_CLASSES[tone],
       hint: losesCurse && !isSelfTarget
         ? 'Bad — lifts opponent’s ∫ curse & irrationals'
+        : sameDist && gainsImaginary && isSelfTarget
+        ? 'Caution — introduces imaginary i (blocks ln, sin, cos, ⌊x⌋, x!, 2ˣ)'
         : isSelfTarget
         ? 'Bad — moves your target farther from 0'
         : 'Bad — moves opponent closer to 0',

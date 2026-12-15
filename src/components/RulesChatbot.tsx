@@ -15,6 +15,8 @@ interface ChatMessage {
 interface RulesChatbotProps {
   open: boolean;
   onClose: () => void;
+  onTriggerSecretVideo?: () => void;
+  resetToken?: number;
   context: {
     screen: 'start' | 'game';
     format: GameFormat;
@@ -73,7 +75,14 @@ function FormattedMessage({ text }: { text: string }) {
   );
 }
 
-export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesChatbotProps) {
+export default function RulesChatbot({
+  open,
+  onClose,
+  onTriggerSecretVideo,
+  resetToken = 0,
+  context,
+  lanRoom,
+}: RulesChatbotProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [activeTab, setActiveTab] = useState<'personal' | 'room'>('personal');
   const [showFaqDrawer, setShowFaqDrawer] = useState(false);
@@ -91,6 +100,17 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
       setActiveTab('personal');
     }
   }, [activeTab, lanRoom]);
+
+  useEffect(() => {
+    if (resetToken > 0) {
+      setMessages([]);
+      setSharedIds({});
+      setShowFaqDrawer(false);
+      setActiveTab('personal');
+      setInput('');
+      setLoading(false);
+    }
+  }, [resetToken]);
 
   useEffect(() => {
     if (open) {
@@ -123,6 +143,18 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
     const trimmed = rawQuestion.trim();
     if (!trimmed || loading) return;
 
+    // Hidden Easter Egg: typing "Absolute Zero" plays full-screen secret video and resets FAQ
+    if (trimmed.toLowerCase() === 'absolute zero') {
+      setMessages([]);
+      setSharedIds({});
+      setInput('');
+      setShowFaqDrawer(false);
+      setActiveTab('personal');
+      onClose();
+      onTriggerSecretVideo?.();
+      return;
+    }
+
     const userMsg: ChatMessage = {
       id: nextIdRef.current++,
       role: 'user',
@@ -136,6 +168,9 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
 
     let replyText = '';
     let followUps: string[] = [];
+
+    const isOutOfScopeReply = (text: string) =>
+      /\*\*Outside Tutor Scope:\*\*|outside (the game|its scope|tutor scope)/i.test(text);
 
     try {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -167,10 +202,13 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
             followUps = local.followUps;
           } else {
             replyText = data.reply;
-            followUps =
-              Array.isArray(data.followUps) && data.followUps.length > 0
-                ? data.followUps
-                : answerRulesFallback(trimmed, context).followUps;
+            if (isOutOfScopeReply(replyText)) {
+              followUps = [];
+            } else if (Array.isArray(data.followUps)) {
+              followUps = data.followUps;
+            } else {
+              followUps = answerRulesFallback(trimmed, context).followUps;
+            }
           }
         } finally {
           window.clearTimeout(timeoutId);
@@ -182,6 +220,10 @@ export default function RulesChatbot({ open, onClose, context, lanRoom }: RulesC
       followUps = local.followUps;
     } finally {
       setLoading(false);
+    }
+
+    if (isOutOfScopeReply(replyText)) {
+      followUps = [];
     }
 
     const modelId = nextIdRef.current++;

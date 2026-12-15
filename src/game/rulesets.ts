@@ -52,9 +52,9 @@ export const RULESETS: Record<RulesetId, RulesetMeta> = {
     name: 'Delta Blitz (dt→0)',
     shortName: 'Δ Blitz',
     badgeText: '10s Clock',
-    tagline: '10s Shot Clock · 10–16 Starts · Draw 2/Turn',
+    tagline: '10s Shot Clock · 10–16 Starts · Max 6 Cards',
     description:
-      '10-second turn clock, fast 10–16 starts, draw 2 cards/turn, d/dx ≤ 6, no Last Chance draw.',
+      '10-second turn clock, fast 10–16 starts, draw 2/turn (max 6 active cards), d/dx ≤ 6, no Last Chance draw.',
     startingHandSize: 4,
     playsPerTurn: 1,
     drawPerTurn: 2,
@@ -67,9 +67,9 @@ export const RULESETS: Record<RulesetId, RulesetMeta> = {
     name: 'Chain Rule (2×)',
     shortName: 'Chain 2×',
     badgeText: '2 Plays · 25s/Play',
-    tagline: '25s/Play · 2 Cards Every Turn · 40–64 Starts · Draw 2/Turn',
+    tagline: '25s/Play · 2 Cards Every Turn · Max 6 Cards',
     description:
-      '25s per play (2 plays/turn) to chain equations! Big 40–64 starts, draw 2/turn, includes ×3, ⊙ & ⏩.',
+      '25s per play (2 plays/turn) to chain equations! Big 40–64 starts, draw 2/turn (max 6 active), includes ×3, ⊙ & ⏩.',
     startingHandSize: 6,
     playsPerTurn: 2,
     drawPerTurn: 2,

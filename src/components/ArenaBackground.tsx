@@ -6,6 +6,7 @@ type ArenaTheme = RulesetId | 'rush';
 interface ArenaBackgroundProps {
   chaos: boolean;
   ruleset?: ArenaTheme;
+  performanceMode?: boolean;
 }
 
 const FLOATING_GLYPHS_BY_MODE: Record<
@@ -225,50 +226,29 @@ const STATIC_STARS = [
 ];
 
 /**
- * Static mode applies to Android phones/tablets, iPads/iPhones, touch-only hardware,
- * and OS reduced-motion preferences. Desktop/PC browsers keep the full animated backdrop.
+ * Static mode applies when the user enables Performance Mode in Settings
+ * or OS reduced-motion preference is active. All platforms share the same visual experience.
  */
-function detectStaticDevice(): boolean {
-  if (typeof window === 'undefined') return false;
-  const nav = window.navigator;
-  const ua = nav?.userAgent || '';
-  const isMobileOrTabletUa =
-    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Kindle|Silk|Tablet/i.test(ua);
-  const isIpadDesktopUa =
-    nav?.platform === 'MacIntel' && typeof nav.maxTouchPoints === 'number' && nav.maxTouchPoints > 1;
-  const isTouchOnlyHardware =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(hover: none) and (pointer: coarse)').matches;
-  const prefersReducedMotion =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  return isMobileOrTabletUa || isIpadDesktopUa || isTouchOnlyHardware || prefersReducedMotion;
+function detectReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export const ArenaBackground: React.FC<ArenaBackgroundProps> = React.memo(({ chaos, ruleset }) => {
-  const [isStatic, setIsStatic] = useState<boolean>(() => detectStaticDevice());
+export const ArenaBackground: React.FC<ArenaBackgroundProps> = React.memo(({ chaos, ruleset, performanceMode = false }) => {
+  const [deviceStatic, setDeviceStatic] = useState<boolean>(() => detectReducedMotion());
+  const isStatic = deviceStatic || performanceMode;
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mqTouch = window.matchMedia('(hover: none) and (pointer: coarse)');
     const mqMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => setIsStatic(detectStaticDevice());
+    const update = () => setDeviceStatic(detectReducedMotion());
     update();
-    if (typeof mqTouch.addEventListener === 'function') {
-      mqTouch.addEventListener('change', update);
+    if (typeof mqMotion.addEventListener === 'function') {
       mqMotion.addEventListener('change', update);
-      return () => {
-        mqTouch.removeEventListener('change', update);
-        mqMotion.removeEventListener('change', update);
-      };
+      return () => mqMotion.removeEventListener('change', update);
     }
-    mqTouch.addListener(update);
     mqMotion.addListener(update);
-    return () => {
-      mqTouch.removeListener(update);
-      mqMotion.removeListener(update);
-    };
+    return () => mqMotion.removeListener(update);
   }, []);
 
   const activeMode: ArenaTheme = ruleset ?? (chaos ? 'chaos' : 'standard');
